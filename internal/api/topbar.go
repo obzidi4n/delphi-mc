@@ -23,6 +23,11 @@ header .servernav{flex:0 0 auto}
 header .spacer{flex:1}
 header .sep{color:#8886}
 header .servername{font-size:1rem;font-weight:600;color:inherit}
+header .pill{
+  font-size:.72rem;padding:.15rem .5rem;border-radius:999px;border:1px solid #30363d;
+  text-transform:uppercase;letter-spacing:.04em;
+}
+header .pill.clone{color:#79c0ff;border-color:#1f6feb;background:#1f6feb1a}
 header form{
   display:flex;align-items:center;gap:.5rem;
   padding:0;border:0;background:transparent;width:auto;max-width:none;margin:0;

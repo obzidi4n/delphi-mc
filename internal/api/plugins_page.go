@@ -132,6 +132,7 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
   <span class="servername">{{.Name}}</span>
   <span class="pill">{{.Base}}</span>
   <span class="pill">{{.State}}</span>
+  {{if .DevOf}}<span class="pill clone">clone</span>{{end}}
   <span class="meta">Minecraft {{.MCVersion}}</span>
   <span class="spacer"></span>
   {{if not .DevOf}}<a class="btn" href="{{.BasePath}}servers/{{.ID}}/plugins#devbox" title="Create a temporary whitelisted copy">Clone</a>{{end}}
@@ -205,6 +206,9 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
    </section>
    <section>
     <h2>Automated updates</h2>
+    {{if .DevOf}}
+    <p class="hint">Schedules are disabled for cloned servers.</p>
+    {{else}}
     <form id="autoform" class="row" style="margin-bottom:.5rem">
      <input id="cron" value="0 4 * * 1" size="14" aria-label="Cron schedule">
      <input id="tz" value="UTC" size="10" aria-label="Timezone">
@@ -212,6 +216,7 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
     </form>
     <div id="schedules" class="meta">Loading schedules…</div>
     <p class="hint">The cron expression applies available plugin updates automatically. A running server restarts and is rolled back if the new revision does not boot.</p>
+    {{end}}
    </section>
   </div>
   <div>
@@ -466,6 +471,7 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
     schedulesEl.appendChild(table);
   }
   function loadSchedules() {
+    if (!schedulesEl) { return Promise.resolve(); }
     return request(base + 'api/v1/schedules').then(function (data) {
       renderSchedules(((data && data.items) || []).filter(function (item) {
         return item.server_id === id && item.action === 'updates.apply';
@@ -682,28 +688,30 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
       resultsEl.textContent = err.message;
     });
   }
-  devCreate.addEventListener('click', function () {
-    var owner = devOwner.value.trim();
-    if (!owner) { toast('Enter your Minecraft username', true); return; }
-    devCreate.disabled = true;
-    devStatus.textContent = 'Cloning the current server files…';
-    request(api + '/dev', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({owner_username: owner, fresh_world: devFresh.checked})
-    }).then(function (server) {
-      devStatus.innerHTML = '';
-      devStatus.appendChild(document.createTextNode('Dev server created: '));
-      var link = document.createElement('a');
-      link.href = base + 'servers/' + encodeURIComponent(server.id);
-      link.textContent = server.name;
-      devStatus.appendChild(link);
-      toast('Dev server created; only ' + owner + ' is whitelisted');
-    }).catch(function (err) {
-      devStatus.textContent = '';
-      toast(err.message, true);
-    }).finally(function () { devCreate.disabled = false; });
-  });
+  if (devCreate && devOwner && devFresh && devStatus) {
+    devCreate.addEventListener('click', function () {
+      var owner = devOwner.value.trim();
+      if (!owner) { toast('Enter your Minecraft username', true); return; }
+      devCreate.disabled = true;
+      devStatus.textContent = 'Cloning the current server files…';
+      request(api + '/dev', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({owner_username: owner, fresh_world: devFresh.checked})
+      }).then(function (result) {
+        devStatus.innerHTML = '';
+        devStatus.appendChild(document.createTextNode('Dev server created: '));
+        var link = document.createElement('a');
+        link.href = base + 'servers/' + encodeURIComponent(result.id);
+        link.textContent = result.name;
+        devStatus.appendChild(link);
+        toast('Dev server created');
+      }).catch(function (err) {
+        devStatus.textContent = '';
+        toast(err.message, true);
+      }).finally(function () { devCreate.disabled = false; });
+    });
+  }
   jenkinsInstall.addEventListener('click', function () {
     var job = jenkinsURL.value.trim();
     if (!job) { toast('Enter a Jenkins job URL', true); return; }
@@ -744,25 +752,27 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
     promoApply.addEventListener('click', applyPromotion);
     loadPromotion();
   }
-  autoForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var cron = cronEl.value.trim();
-    if (!cron) { toast('Cron expression is required', true); return; }
-    request(base + 'api/v1/schedules', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        name: 'Update plugins: ' + serverName,
-        server_id: id,
-        action: 'updates.apply',
-        cron: cron,
-        timezone: tzEl.value.trim() || 'UTC'
-      })
-    }).then(function () {
-      toast('Automated update scheduled');
-      return loadSchedules();
-    }).catch(function (err) { toast(err.message, true); });
-  });
+  if (autoForm) {
+    autoForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var cron = cronEl.value.trim();
+      if (!cron) { toast('Cron expression is required', true); return; }
+      request(base + 'api/v1/schedules', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          name: 'Update plugins: ' + serverName,
+          server_id: id,
+          action: 'updates.apply',
+          cron: cron,
+          timezone: tzEl.value.trim() || 'UTC'
+        })
+      }).then(function () {
+        toast('Automated update scheduled');
+        return loadSchedules();
+      }).catch(function (err) { toast(err.message, true); });
+    });
+  }
   checkBtn.addEventListener('click', function () { checkUpdates(false); });
   applyBtn.addEventListener('click', function () {
     if (!window.confirm('Download and apply ' + updateCount + ' update(s)? A running server will restart.')) { return; }

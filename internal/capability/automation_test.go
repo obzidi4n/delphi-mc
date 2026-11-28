@@ -3,6 +3,7 @@ package capability
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,48 @@ import (
 	"delphi.dev/delphi/internal/secret"
 	"delphi.dev/delphi/internal/store"
 )
+
+type fakeScheduleStore struct {
+	*fakeStore
+	created []store.Schedule
+}
+
+func (f *fakeScheduleStore) CreateSchedule(_ context.Context, s store.Schedule) (store.Schedule, error) {
+	f.created = append(f.created, s)
+	return s, nil
+}
+func (f *fakeScheduleStore) ListSchedules(context.Context, string) ([]store.Schedule, error) {
+	return f.created, nil
+}
+func (f *fakeScheduleStore) DeleteSchedule(context.Context, string, string) error { return nil }
+func (f *fakeScheduleStore) DueSchedules(context.Context, time.Time) ([]store.Schedule, error) {
+	return nil, nil
+}
+func (f *fakeScheduleStore) MarkScheduleRan(context.Context, string, time.Time, time.Time) error {
+	return nil
+}
+
+func TestSchedulesRejectClones(t *testing.T) {
+	servers := &fakeStore{servers: []store.Server{{
+		ID: "s_dev", OrgID: "default", DevOf: "s_prod",
+	}}}
+	schedules := &fakeScheduleStore{fakeStore: servers}
+	svc := &Schedules{Store: schedules, Servers: &Servers{Store: servers}}
+	p := Principal{
+		UserID: "u", OrgID: "default", Via: "ui",
+		Scopes: []string{"org:default:admin", "server:s_dev:read"},
+	}
+	_, err := svc.Create(context.Background(), p, ScheduleRequest{
+		Name: "nightly", ServerID: "s_dev", Action: "power.restart",
+		Cron: "0 4 * * *", Timezone: "UTC",
+	})
+	if !errors.Is(err, ErrInvalid) {
+		t.Fatalf("err = %v, want invalid", err)
+	}
+	if len(schedules.created) != 0 {
+		t.Fatalf("created a schedule for a clone: %+v", schedules.created)
+	}
+}
 
 type fakeAlertStore struct {
 	server   store.Server

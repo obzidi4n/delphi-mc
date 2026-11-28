@@ -131,6 +131,7 @@ var consoleTemplate = topbarPage("console", `<!doctype html>
   <span class="pill off" id="status">connecting</span>
   <span class="pill" id="state">{{.State}}</span>
   <span class="pill">{{.Base}}</span>
+  {{if .DevOf}}<span class="pill clone">clone</span>{{end}}
   <span class="metrics" id="metrics">cpu – · mem –</span>
   <span class="spacer"></span>
   {{if not .DevOf}}<a class="btn" href="{{.BasePath}}servers/{{.ID}}/plugins#devbox" title="Create a temporary whitelisted copy">Clone</a>{{end}}

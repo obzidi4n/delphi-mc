@@ -125,6 +125,7 @@ var filesTemplate = topbarPage("files", `<!doctype html>
     <a href="{{.BasePath}}servers/{{.ID}}/plugins">Plugins</a>
   </nav>
   <span class="servername">{{.Name}} · Files</span>
+  {{if .DevOf}}<span class="pill clone">clone</span>{{end}}
   <span class="spacer"></span>
   {{if not .DevOf}}<a class="btn" href="{{.BasePath}}servers/{{.ID}}/plugins#devbox" title="Create a temporary whitelisted copy">Clone</a>{{end}}
   <span class="status">{{.Email}}</span>

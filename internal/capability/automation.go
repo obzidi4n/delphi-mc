@@ -78,8 +78,12 @@ func (s *Schedules) Create(ctx context.Context, p Principal, req ScheduleRequest
 	default:
 		return store.Schedule{}, invalid("action must be power.restart, power.start, power.stop, backup.create, or updates.apply")
 	}
-	if _, err := s.Servers.Get(ctx, p, req.ServerID); err != nil {
+	srv, err := s.Servers.Get(ctx, p, req.ServerID)
+	if err != nil {
 		return store.Schedule{}, err
+	}
+	if srv.DevOf != "" {
+		return store.Schedule{}, invalid("schedules are disabled for cloned servers")
 	}
 	id, err := newID("sch_")
 	if err != nil {
