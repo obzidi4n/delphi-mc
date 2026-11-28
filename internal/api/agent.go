@@ -178,6 +178,7 @@ func (s *server) agentSocket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.CloseNow()
+	conn.SetReadLimit(16 << 20)
 
 	if err := s.writeFrame(r.Context(), conn, map[string]any{
 		"type": wire.TypeHelloAck, "server_time": s.opts.Now().UTC(),

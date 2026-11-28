@@ -97,6 +97,7 @@ func session(ctx context.Context, client *http.Client, endpoint string, opts Con
 		return fmt.Errorf("dial: %w", err)
 	}
 	defer conn.CloseNow()
+	conn.SetReadLimit(16 << 20)
 
 	writer := &connWriter{conn: conn}
 

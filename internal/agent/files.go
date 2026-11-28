@@ -209,6 +209,7 @@ func HandleFileRequest(supervisor *Supervisor, req wire.FileRequest) wire.FileRe
 	case "read":
 		content, sum, size, err := supervisor.FileRead(req.ServerID, req.Path)
 		if err != nil {
+			result.NotFound = errors.Is(err, os.ErrNotExist)
 			result.Error = err.Error()
 			return result
 		}

@@ -35,6 +35,7 @@ type FileResult struct {
 	Type      string        `json:"type"`
 	RequestID string        `json:"request_id"`
 	Error     string        `json:"error,omitempty"`
+	NotFound  bool          `json:"not_found,omitempty"`
 	Entries   []FileEntry   `json:"entries,omitempty"`
 	Content   string        `json:"content,omitempty"`
 	Data      []byte        `json:"data,omitempty"`

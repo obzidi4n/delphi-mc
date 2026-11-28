@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"delphi.dev/delphi/internal/wire"
 )
 
 func newFileSupervisor(t *testing.T) (*Supervisor, string) {
@@ -31,6 +33,17 @@ func TestFileWriteReadAndList(t *testing.T) {
 	entries, err := sup.FileList("s_1", "")
 	if err != nil || len(entries) != 1 || entries[0].Name != "server.properties" {
 		t.Fatalf("list: %+v %v", entries, err)
+	}
+}
+
+func TestFileRequestMarksMissingFiles(t *testing.T) {
+	sup, _ := newFileSupervisor(t)
+	result := HandleFileRequest(sup, wire.FileRequest{
+		Type: wire.TypeFileRequest, RequestID: "req", ServerID: "s_1",
+		Op: "read", Path: "missing.yml",
+	})
+	if !result.NotFound || result.Error == "" {
+		t.Fatalf("missing file result = %+v", result)
 	}
 }
 

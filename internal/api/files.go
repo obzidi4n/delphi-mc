@@ -49,11 +49,17 @@ func (f *FileService) call(ctx context.Context, nodeID string, req wire.FileRequ
 	if err := json.Unmarshal(data, &result); err != nil {
 		return wire.FileResult{}, err
 	}
+	if result.NotFound {
+		return result, nil
+	}
 	if result.Error != "" {
 		return wire.FileResult{}, errors.New(result.Error)
 	}
 	return result, nil
 }
+
+// ErrFileNotFound reports that the requested path does not exist.
+var ErrFileNotFound = errors.New("file not found")
 
 // List lists a directory on the node that owns the server.
 func (f *FileService) List(ctx context.Context, srv store.Server, path string) ([]wire.FileEntry, error) {
@@ -64,7 +70,13 @@ func (f *FileService) List(ctx context.Context, srv store.Server, path string) (
 // Read returns a file's text and hash.
 func (f *FileService) Read(ctx context.Context, srv store.Server, path string) (string, string, int64, error) {
 	res, err := f.call(ctx, srv.NodeID, wire.FileRequest{ServerID: srv.ID, Op: "read", Path: path})
-	return res.Content, res.SHA256, res.Size, err
+	if err != nil {
+		return "", "", 0, err
+	}
+	if res.NotFound {
+		return "", "", 0, ErrFileNotFound
+	}
+	return res.Content, res.SHA256, res.Size, nil
 }
 
 // NBT reads and decodes a file through the node.
@@ -167,6 +179,10 @@ func (s *server) readFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	content, sha, size, err := s.opts.Files.Read(r.Context(), srv, path)
+	if errors.Is(err, ErrFileNotFound) {
+		writeProblem(w, http.StatusNotFound, "file_not_found", "the file does not exist")
+		return
+	}
 	if err != nil {
 		writeProblem(w, http.StatusBadGateway, "file_error", err.Error())
 		return

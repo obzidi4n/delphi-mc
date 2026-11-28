@@ -747,6 +747,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/FileContentDTO" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Problem" }
         "502": { $ref: "#/components/responses/Problem" }
     put:
       operationId: writeServerFile

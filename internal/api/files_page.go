@@ -538,7 +538,26 @@ var filesTemplate = topbarPage("files", `<!doctype html>
     var seq = ++openSeq;
     var res = await fetch(api + '/content?path=' + enc(path), { credentials: 'same-origin' });
     if (seq !== openSeq) { return; }
-    if (!res.ok) {
+    if (!res.ok && res.status !== 404) {
+      var failure = (await res.text()).slice(0, 300);
+      editor.value = '';
+      renderLineNumbers();
+      currentPath = path;
+      currentSHA = '';
+      latestRevision = 0;
+      dirty = false;
+      diffBtn.disabled = true;
+      revisionsEl.textContent = '';
+      showEditor();
+      showProperties(path);
+      lintbar.textContent = 'Could not read ' + path;
+      lintbar.className = 'lintbar err';
+      lintbar.title = failure;
+      saveBtn.disabled = true;
+      setStatus('read failed: ' + (failure || ('HTTP ' + res.status)), false);
+      return;
+    }
+    if (res.status === 404) {
       editor.value = '';
       renderLineNumbers();
       currentPath = path;
