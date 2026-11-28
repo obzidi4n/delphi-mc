@@ -108,12 +108,12 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
 <header>
   <a class="brand" href="{{.BasePath}}">DelphiMC</a>
   <nav class="servernav">
+    <span class="servername" title="{{.Name}}">{{.Name}}</span>
     <a href="{{.BasePath}}servers/{{.ID}}">Console</a>
     <a href="{{.BasePath}}servers/{{.ID}}/files">Files</a>
     <a href="{{.BasePath}}servers/{{.ID}}/plugins" class="on">Plugins</a>
     {{if ne .Base "velocity"}}<a href="{{.BasePath}}servers/{{.ID}}/clones">Clones</a>{{end}}
   </nav>
-  <span class="servername">{{.Name}}</span>
   <span class="pill">{{.Base}}</span>
   <span class="pill">{{.State}}</span>
   {{if .DevOf}}<span class="pill clone">clone</span>{{end}}

@@ -339,6 +339,12 @@ func TestServerTopNavigationHasClones(t *testing.T) {
 				t.Fatalf("%s missing %q", path, want)
 			}
 		}
+		name := `title="survival-demo">survival-demo</span>`
+		nameAt := strings.Index(body, name)
+		consoleAt := strings.Index(body, ">Console<")
+		if nameAt < 0 || consoleAt < 0 || nameAt > consoleAt {
+			t.Fatalf("%s server name is not before the nav links", path)
+		}
 		if strings.Contains(body, ">Clone<") || strings.Contains(body, ">Fleet<") || strings.Contains(body, "Test in dev") {
 			t.Fatalf("%s contains removed nav item", path)
 		}

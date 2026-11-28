@@ -22,7 +22,10 @@ header nav a:hover,header nav a.on{opacity:1}
 header .servernav{flex:0 0 auto}
 header .spacer{flex:1}
 header .sep{color:#8886}
-header .servername{font-size:1rem;font-weight:600;color:inherit}
+header .servername{
+  font-size:1rem;font-weight:700;color:#d2a8ff;
+  max-width:16rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
 header .pill{
   font-size:.72rem;padding:.15rem .5rem;border-radius:999px;border:1px solid #30363d;
   text-transform:uppercase;letter-spacing:.04em;

@@ -121,12 +121,12 @@ var filesTemplate = topbarPage("files", `<!doctype html>
 <header>
   <a class="brand" href="{{.BasePath}}">DelphiMC</a>
   <nav class="servernav">
+    <span class="servername" title="{{.Name}}">{{.Name}}</span>
     <a href="{{.BasePath}}servers/{{.ID}}">Console</a>
     <a href="{{.BasePath}}servers/{{.ID}}/files" class="on">Files</a>
     <a href="{{.BasePath}}servers/{{.ID}}/plugins">Plugins</a>
     {{if ne .Base "velocity"}}<a href="{{.BasePath}}servers/{{.ID}}/clones">Clones</a>{{end}}
   </nav>
-  <span class="servername">{{.Name}} · Files</span>
   {{if .DevOf}}<span class="pill clone">clone</span>{{end}}
   <span class="spacer"></span>
   <span class="status">{{.Email}}</span>
