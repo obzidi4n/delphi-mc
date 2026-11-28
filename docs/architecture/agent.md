@@ -187,8 +187,8 @@ The panel sends the node's full desired server set; the agent converges it
 - The clone gets a scratch port, `white-list=true`, `enforce-whitelist=true`, and a
   `whitelist.json` containing only the owner. It never joins a network or the proxy and never
   receives the production server's port.
-- A dev clone is marked with `dev_of`, expires after 24 hours, and is removed by the panel
-  cleanup loop through the normal server delete path.
+- A dev clone is marked with `dev_of` and persists until an operator deletes it through the
+  normal server delete path. There is no TTL or automatic cleanup loop.
 
 ## Bridge plugin
 

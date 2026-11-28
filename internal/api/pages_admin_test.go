@@ -242,9 +242,36 @@ func TestPluginsPageRenders(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
-	for _, want := range []string{"Installed plugins", "Add a plugin", "Test in a dev server", "Dev clones", "Install from a GitHub repo", "Install from Jenkins", "Upload a Spigot jar", "Automated updates", "Check for updates"} {
+	for _, want := range []string{"Installed plugins", "Add a plugin", "Install from a GitHub repo", "Install from Jenkins", "Upload a Spigot jar", "Automated updates", "Check for updates", ">Clones<"} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("plugins page missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"Dev clones", "Test in a dev server", "DevExpiresAt"} {
+		if strings.Contains(rec.Body.String(), unwanted) {
+			t.Fatalf("plugins page still contains %q", unwanted)
+		}
+	}
+}
+
+func TestClonesPageRenders(t *testing.T) {
+	h, _, _, _ := newAdminHandler(t, []string{"*"})
+	req := httptest.NewRequest(http.MethodGet, "/servers/s_1/clones", nil)
+	req.AddCookie(loginCookie(t, h))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{"Current Clones", "Clone this Server", "Create Clone", "No active clones", "stays until you delete it"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("clones page missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"24 hours", "expires after", "Dev clones"} {
+		if strings.Contains(body, unwanted) {
+			t.Fatalf("clones page still contains %q", unwanted)
 		}
 	}
 }
@@ -296,9 +323,9 @@ func TestPreferredTopNavigation(t *testing.T) {
 	}
 }
 
-func TestServerTopNavigationHasCloneAndFilesPlugins(t *testing.T) {
+func TestServerTopNavigationHasClones(t *testing.T) {
 	h, _, _, _ := newAdminHandler(t, []string{"*"})
-	for _, path := range []string{"/servers/s_1", "/servers/s_1/files", "/servers/s_1/plugins"} {
+	for _, path := range []string{"/servers/s_1", "/servers/s_1/files", "/servers/s_1/plugins", "/servers/s_1/clones"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		req.AddCookie(loginCookie(t, h))
 		rec := httptest.NewRecorder()
@@ -307,12 +334,12 @@ func TestServerTopNavigationHasCloneAndFilesPlugins(t *testing.T) {
 			t.Fatalf("%s status = %d: %s", path, rec.Code, rec.Body.String())
 		}
 		body := rec.Body.String()
-		for _, want := range []string{">Clone<", ">Console<", ">Files<", ">Plugins<"} {
+		for _, want := range []string{">Console<", ">Files<", ">Plugins<", ">Clones<"} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("%s missing %q", path, want)
 			}
 		}
-		if strings.Contains(body, ">Fleet<") || strings.Contains(body, "Test in dev") {
+		if strings.Contains(body, ">Clone<") || strings.Contains(body, ">Fleet<") || strings.Contains(body, "Test in dev") {
 			t.Fatalf("%s contains removed nav item", path)
 		}
 	}

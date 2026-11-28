@@ -30,7 +30,7 @@ func toServerDTO(sv store.Server) apitypes.ServerDTO {
 		NetworkID: strPtr(sv.NetworkID), NetworkRole: strPtr(sv.NetworkRole),
 		PendingPlugins: boolPtr(sv.PendingPlugins), PendingFiles: sv.PendingFiles,
 		PendingSince: sv.PendingSince, DevOf: strPtr(sv.DevOf),
-		DevWhitelist: sv.DevWhitelist, DevExpiresAt: sv.DevExpiresAt,
+		DevWhitelist: sv.DevWhitelist,
 	}
 }
 

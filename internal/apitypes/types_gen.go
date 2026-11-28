@@ -673,7 +673,6 @@ type ServerDTO struct {
 	DeletedAt       *time.Time     `json:"deleted_at,omitempty"`
 	DesiredRevision int64          `json:"desired_revision"`
 	DesiredState    string         `json:"desired_state"`
-	DevExpiresAt    *time.Time     `json:"dev_expires_at,omitempty"`
 	DevOf           *string        `json:"dev_of,omitempty"`
 	DevWhitelist    []string       `json:"dev_whitelist,omitempty"`
 	ID              string         `json:"id"`

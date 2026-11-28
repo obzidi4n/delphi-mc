@@ -25,7 +25,6 @@ import (
 type DevStore interface {
 	GetServer(ctx context.Context, id string) (store.Server, error)
 	ListDevServers(ctx context.Context, sourceID string) ([]store.Server, error)
-	ExpiredDevServers(ctx context.Context, now time.Time) ([]store.Server, error)
 }
 
 // DevFiles is the node file surface used to compare and promote settings.
@@ -128,18 +127,44 @@ func (d *Dev) Create(ctx context.Context, p Principal, sourceID, ownerName strin
 	if len(name) > 64 {
 		name = name[:64]
 	}
-	ttl := 24 * time.Hour
-	expires := time.Now().Add(ttl)
-	target, err := d.Servers.Create(ctx, p, CreateRequest{
-		Name: name, NodeID: source.NodeID, Image: source.Image,
-		MemoryMB: memory, CPUCores: 1, Port: 0,
-		JarURL: source.JarURL, JarSHA256: source.JarSHA256,
-		JavaVersion: source.JavaVersion,
-		AcceptEULA:  source.AcceptEULA, Base: source.Base,
-		DesiredState: "stopped", MCVersion: source.MCVersion,
-		Plugins: append([]store.ServerPlugin(nil), source.Plugins...),
-		DevOf:   source.ID, DevWhitelist: []string{ownerName}, DevExpiresAt: &expires,
-	})
+	if clones, err := d.Store.ListDevServers(ctx, source.ID); err == nil {
+		used := make(map[string]bool, len(clones))
+		for _, clone := range clones {
+			used[clone.Name] = true
+		}
+		if used[name] {
+			for i := 2; ; i++ {
+				candidate := fmt.Sprintf("%s dev %d", source.Name, i)
+				if len(candidate) > 64 {
+					candidate = candidate[:64]
+				}
+				if !used[candidate] {
+					name = candidate
+					break
+				}
+			}
+		}
+	}
+	createTarget := func(name string) (store.Server, error) {
+		return d.Servers.Create(ctx, p, CreateRequest{
+			Name: name, NodeID: source.NodeID, Image: source.Image,
+			MemoryMB: memory, CPUCores: 1, Port: 0,
+			JarURL: source.JarURL, JarSHA256: source.JarSHA256,
+			JavaVersion: source.JavaVersion,
+			AcceptEULA:  source.AcceptEULA, Base: source.Base,
+			DesiredState: "stopped", MCVersion: source.MCVersion,
+			Plugins: append([]store.ServerPlugin(nil), source.Plugins...),
+			DevOf:   source.ID, DevWhitelist: []string{ownerName},
+		})
+	}
+	target, err := createTarget(name)
+	if errors.Is(err, store.ErrNameInUse) {
+		fallback := fmt.Sprintf("%s dev %d", source.Name, time.Now().UnixNano()%100000)
+		if len(fallback) > 64 {
+			fallback = fallback[:64]
+		}
+		target, err = createTarget(fallback)
+	}
 	if err != nil {
 		return DevCreateResult{}, err
 	}
@@ -494,32 +519,6 @@ func (d *Dev) StoreAudit(ctx context.Context, p Principal, action, target string
 	}); ok {
 		_ = auditor.Audit(ctx, p.OrgID, p.UserID, p.Via, action, target, diff)
 	}
-}
-
-// Cleanup deletes dev clones whose TTL elapsed. It uses a system principal
-// scoped to the owning org so the normal delete/sync/audit path still runs.
-func (d *Dev) Cleanup(ctx context.Context, now time.Time) int {
-	if d.Store == nil || d.Servers == nil {
-		return 0
-	}
-	items, err := d.Store.ExpiredDevServers(ctx, now)
-	if err != nil {
-		d.log().Warn("dev cleanup list", "err", err)
-		return 0
-	}
-	n := 0
-	for _, srv := range items {
-		p := Principal{
-			UserID: "dev-cleanup", OrgID: srv.OrgID, Via: "system",
-			Scopes: []string{"server:*:update"},
-		}
-		if _, err := d.Servers.Delete(ctx, p, srv.ID); err != nil {
-			d.log().Warn("dev cleanup delete", "server", srv.ID, "err", err)
-			continue
-		}
-		n++
-	}
-	return n
 }
 
 func (d *Dev) lookupUUID(ctx context.Context, name string) (string, error) {

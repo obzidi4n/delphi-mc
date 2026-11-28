@@ -479,7 +479,7 @@ paths:
   /api/v1/servers/{id}/dev:
     get:
       operationId: listDevServers
-      summary: List active dev clones of a server
+      summary: List active clones of a server
       parameters:
         - name: id
           in: path
@@ -487,7 +487,7 @@ paths:
           schema: { type: string }
       responses:
         "200":
-          description: Dev clones
+          description: Active clones
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ServerListDTO" }
@@ -495,7 +495,7 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
     post:
       operationId: createDevServer
-      summary: Clone a server into a temporary whitelisted dev server
+      summary: Clone a server into a temporary whitelisted clone
       parameters:
         - name: id
           in: path
@@ -1544,7 +1544,6 @@ components:
         dev_whitelist:
           type: array
           items: { type: string }
-        dev_expires_at: { type: string, format: date-time, nullable: true }
         plugins:
           type: array
           items: { $ref: "#/components/schemas/ServerPlugin" }

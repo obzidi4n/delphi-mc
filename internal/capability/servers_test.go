@@ -35,10 +35,6 @@ func (f *fakeStore) ListDevServers(context.Context, string) ([]store.Server, err
 	return nil, nil
 }
 
-func (f *fakeStore) ExpiredDevServers(context.Context, time.Time) ([]store.Server, error) {
-	return nil, nil
-}
-
 func (f *fakeStore) GetServer(_ context.Context, id string) (store.Server, error) {
 	for _, s := range f.servers {
 		if s.ID == id {

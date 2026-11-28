@@ -13,6 +13,7 @@ type filesPage struct {
 	Email          string
 	ID             string
 	Name           string
+	Base           string
 	Version        string
 	DevOf          string
 	PropertiesJSON template.JS
@@ -41,7 +42,7 @@ func (s *server) renderFiles(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_ = filesTemplate.Execute(w, filesPage{
 		BasePath: s.base, Email: user.Email, ID: srv.ID, Name: srv.Name,
-		Version: srv.MCVersion, DevOf: srv.DevOf, PropertiesJSON: template.JS(properties),
+		Base: srv.Base, Version: srv.MCVersion, DevOf: srv.DevOf, PropertiesJSON: template.JS(properties),
 	})
 }
 
@@ -123,11 +124,11 @@ var filesTemplate = topbarPage("files", `<!doctype html>
     <a href="{{.BasePath}}servers/{{.ID}}">Console</a>
     <a href="{{.BasePath}}servers/{{.ID}}/files" class="on">Files</a>
     <a href="{{.BasePath}}servers/{{.ID}}/plugins">Plugins</a>
+    {{if ne .Base "velocity"}}<a href="{{.BasePath}}servers/{{.ID}}/clones">Clones</a>{{end}}
   </nav>
   <span class="servername">{{.Name}} · Files</span>
   {{if .DevOf}}<span class="pill clone">clone</span>{{end}}
   <span class="spacer"></span>
-  {{if not .DevOf}}<a class="btn" href="{{.BasePath}}servers/{{.ID}}/plugins#devbox" title="Create a temporary whitelisted copy">Clone</a>{{end}}
   <span class="status">{{.Email}}</span>
   <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>
 </header>

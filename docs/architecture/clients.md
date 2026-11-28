@@ -89,8 +89,6 @@ on the node; removing a plugin does the same in reverse. A running server does
 not restart automatically; the owner restarts when ready to load or unload the
 change. Applying updates is the explicit restart/boot-check action.
 
-A production server also lists its active dev clones with status, port, and
-expiry, and links each clone to its Plugins page (`GET /servers/{id}/dev`).
 Each installed plugin can be activated or deactivated; deactivation renames
 the jar to `.jar.d` and preserves configs. Remove deletes the jar and the
 plugin's config folder, so it asks for confirmation. Neither action restarts a
@@ -102,17 +100,25 @@ for later update checks. It has a manual Spigot jar upload form for resources wi
 API. Uploaded jars are pinned and marked manual, so they are not checked for
 remote updates. The page checks provider-backed plugins for updates on load and
 every five minutes, shows current vs available versions, and applies all updates
-through the guarded boot-check path. Its **Test in a dev server** panel is always
-available and is highlighted when plugins or config files are staged but not
-loaded; the dev clone copies the current on-disk state and whitelists only the
-owner's Minecraft account. It calls `POST /api/v1/servers/{id}/dev` with
-`{owner_username, fresh_world?}`; the clone expires after 24 hours. A dev server
-has a **Promote to production** panel: `GET /servers/{id}/promotion` shows plugin
-and config-file changes, and `POST /servers/{id}/promotion` stages selected
-changes on production. Promotion does not restart production; it leaves the
-normal pending/restart state in place.
+through the guarded boot-check path.
 For unattended operation, the page's cron form creates a schedule with action
 `updates.apply`; the scheduler performs detection and download on each run.
+
+### Clones page
+
+`/servers/{id}/clones` is the single place for clone management. A production
+server shows the lead-in, the **Current Clones** table, and the **Clone this
+Server** form. Current Clones shows the clone, tester, state, creation time,
+difference review, and actions: Console, Plugins, and Delete. Clone creation
+calls `POST /api/v1/servers/{id}/dev` with `{owner_username, fresh_world?}`.
+Clones persist until explicitly deleted; there is no automatic expiry or
+cleanup loop. Clones are unavailable for Velocity proxies.
+
+A clone's Clones page shows its source, tester, creation time, and the **Changes
+to production** panel. `GET /servers/{id}/promotion` compares its plugin set and
+config files with the source; `POST /servers/{id}/promotion` stages selected
+changes on production without restarting it. Production retains its normal
+pending/restart state. A clone page does not show the clone-creation form.
 
 ## CLI
 

@@ -68,8 +68,8 @@ Plugin staging sets a pending flag on the production server. It clears when the
 owner starts or restarts the server (or when the agent reports a non-running to
 running transition), because that is when the staged jars are loaded. File edits
 from the file manager record the changed path in `pending_files` for the same
-reason. The server page shows a highlighted **Test in a dev server** action while
-anything is staged; the action is always present even when production is clean.
+reason. The server's **Clones** page shows a staged-changes notice while anything
+is staged; `Clone this Server` is available even when production is clean.
 
 SpigotMC has no public API and its downloads normally require an authenticated
 browser session, so DelphiMC does not scrape it. Instead,
@@ -80,7 +80,7 @@ and excluded from remote update checks. Re-uploading the same project replaces
 the managed entry. This is the manual Spigot path; Modrinth/Hangar projects can
 still be browsed and resolved normally.
 
-For a dev clone, `GET /servers/{id}/promotion` compares its managed plugin set
+On a clone's Clones page, `GET /servers/{id}/promotion` compares its managed plugin set
 and config files with the production source. `POST /servers/{id}/promotion`
 stages selected plugin/file changes on production without restarting it; the
 production server then shows the normal pending state. `server.properties`

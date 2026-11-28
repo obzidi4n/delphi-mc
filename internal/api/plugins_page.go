@@ -3,22 +3,17 @@ package api
 import (
 	"net/http"
 	"strings"
-
-	"delphi.dev/delphi/internal/store"
 )
 
 type pluginsPage struct {
-	BasePath       string
-	Email          string
-	ID             string
-	Name           string
-	Base           string
-	State          string
-	MCVersion      string
-	PendingPlugins bool
-	PendingFiles   []string
-	DevOf          string
-	DevClones      []store.Server
+	BasePath  string
+	Email     string
+	ID        string
+	Name      string
+	Base      string
+	State     string
+	MCVersion string
+	DevOf     string
 }
 
 func (s *server) renderPluginsPage(w http.ResponseWriter, r *http.Request) {
@@ -42,11 +37,7 @@ func (s *server) renderPluginsPage(w http.ResponseWriter, r *http.Request) {
 	data := pluginsPage{
 		BasePath: s.base, Email: user.Email, ID: srv.ID, Name: srv.Name,
 		Base: srv.Base, State: srv.SummaryState, MCVersion: srv.MCVersion,
-		PendingPlugins: srv.PendingPlugins, PendingFiles: srv.PendingFiles,
 		DevOf: srv.DevOf,
-	}
-	if srv.DevOf == "" && s.opts.Services.Dev != nil {
-		data.DevClones, _ = s.opts.Services.Dev.List(r.Context(), principal, srv.ID)
 	}
 	if data.State == "" {
 		data.State = srv.ObservedState
@@ -110,14 +101,6 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
  .badge{display:inline-block;border:1px solid #9e6a03;background:#3d2c00;color:#d29922;border-radius:.3rem;padding:.02rem .3rem;font-size:.7rem}
  .badge.ok{color:#3fb950;border-color:#238636;background:#0d2818}
  .hint{color:#6e7681;font-size:.75rem;margin:.5rem 0 0}
- .devbox{border:1px solid #30363d;border-radius:.5rem;background:#161b22;padding:.8rem;margin-bottom:1rem}
- .devbox.pending{border-color:#1f6feb;box-shadow:0 0 0 1px #1f6feb inset}
- .devpending{color:#79c0ff;font-size:.8rem;margin:.2rem 0 .5rem}
- #dev-status{margin-top:.5rem;color:#8b949e;font-size:.8rem;word-break:break-word}
- #promo-diff{margin-top:.5rem;max-height:26rem;overflow:auto}
- #promo-diff table{margin-top:.3rem}
- #promo-diff code{color:#79c0ff;font-size:.75rem}
- .promo-section{margin:.5rem 0}
  #toast{position:fixed;right:1rem;bottom:1rem;max-width:34rem;background:#161b22;border:1px solid #30363d;border-radius:.4rem;padding:.55rem .7rem;color:#e6edf3;display:none;white-space:pre-wrap}
  #toast.err{border-color:#f85149;color:#ff7b72}
  .loading{opacity:.55}
@@ -128,6 +111,7 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
     <a href="{{.BasePath}}servers/{{.ID}}">Console</a>
     <a href="{{.BasePath}}servers/{{.ID}}/files">Files</a>
     <a href="{{.BasePath}}servers/{{.ID}}/plugins" class="on">Plugins</a>
+    {{if ne .Base "velocity"}}<a href="{{.BasePath}}servers/{{.ID}}/clones">Clones</a>{{end}}
   </nav>
   <span class="servername">{{.Name}}</span>
   <span class="pill">{{.Base}}</span>
@@ -135,58 +119,10 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
   {{if .DevOf}}<span class="pill clone">clone</span>{{end}}
   <span class="meta">Minecraft {{.MCVersion}}</span>
   <span class="spacer"></span>
-  {{if not .DevOf}}<a class="btn" href="{{.BasePath}}servers/{{.ID}}/plugins#devbox" title="Create a temporary whitelisted copy">Clone</a>{{end}}
   <span class="meta">{{.Email}}</span>
   <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>
 </header>
 <main>
- {{if .DevOf}}
- <section id="promotion" class="devbox">
-  <div class="row" style="justify-content:space-between">
-   <h2>Promote to production</h2>
-   <button id="promo-load">Review changes</button>
-  </div>
-  <p class="meta">Compare this dev clone with its production source. Selected plugins and config files are staged on production without restarting it.</p>
-  <div id="promo-status" class="meta">Review changes to see the diff.</div>
-  <div id="promo-diff"></div>
-  <div class="row" style="margin-top:.5rem">
-   <button id="promo-apply" class="primary" type="button" disabled>Promote selected</button>
-  </div>
- </section>
- {{end}}
- {{if not .DevOf}}
- <section class="devbox">
-  <h2>Dev clones</h2>
-  {{if .DevClones}}
-  <table>
-   <tr><th>Name</th><th>Status</th><th>Port</th><th>Expires</th></tr>
-   {{range .DevClones}}
-   <tr><td><a href="{{$.BasePath}}servers/{{.ID}}/plugins">{{.Name}}</a></td><td>{{.ObservedState}}</td><td>{{.Port}}</td><td>{{if .DevExpiresAt}}{{.DevExpiresAt.Format "2006-01-02 15:04"}}{{else}}—{{end}}</td></tr>
-   {{end}}
-  </table>
-  {{else}}<p class="meta">No active dev clone.</p>{{end}}
- </section>
- {{end}}
- {{if not .DevOf}}
- <section id="devbox" class="devbox{{if or .PendingPlugins .PendingFiles}} pending{{end}}">
-  <div class="row" style="justify-content:space-between">
-   <h2>Test in a dev server</h2>
-   {{if or .PendingPlugins .PendingFiles}}<span class="badge">changes staged</span>{{end}}
-  </div>
-  {{if or .PendingPlugins .PendingFiles}}
-  <p class="devpending">Production has staged changes: {{if .PendingPlugins}}plugin set{{end}}{{if and .PendingPlugins .PendingFiles}} and {{end}}{{if .PendingFiles}}{{len .PendingFiles}} file(s){{end}}. A dev clone copies the current on-disk files, not the old loaded state.</p>
-  {{else}}
-  <p class="meta">Creates a temporary same-node copy for testing. Available even when production has no pending changes.</p>
-  {{end}}
-  <div class="row">
-   <input id="dev-owner" style="flex:1;min-width:12rem" placeholder="Your Minecraft username" maxlength="32">
-   <label class="check" style="color:#8b949e"><input id="dev-fresh" type="checkbox"> fresh world</label>
-   <button id="dev-create" class="{{if or .PendingPlugins .PendingFiles}}primary{{end}}" type="button">Create dev server</button>
-  </div>
-  <p class="hint">The dev server gets a random port, 1 GB / 1 CPU, no proxy network, and a whitelist containing only this Minecraft user. It expires after 24 hours; restart it manually after testing plugin changes.</p>
-  <div id="dev-status"></div>
- </section>
- {{end}}
  <div class="grid">
   <div>
    <section>
@@ -281,15 +217,6 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
   var schedulesEl = document.getElementById('schedules');
   var serverName = body.dataset.name || id;
   var searchBtn = document.getElementById('search');
-  var devbox = document.getElementById('devbox');
-  var promoLoad = document.getElementById('promo-load');
-  var promoApply = document.getElementById('promo-apply');
-  var promoStatus = document.getElementById('promo-status');
-  var promoDiff = document.getElementById('promo-diff');
-  var devOwner = document.getElementById('dev-owner');
-  var devFresh = document.getElementById('dev-fresh');
-  var devCreate = document.getElementById('dev-create');
-  var devStatus = document.getElementById('dev-status');
   var githubName = document.getElementById('github-name');
   var githubRepo = document.getElementById('github-repo');
   var githubInstall = document.getElementById('github-install');
@@ -369,7 +296,6 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({project: item.project, disabled: !item.disabled})
         }).then(function () {
-          markStaged();
           toast(toggle + 'd ' + item.project + ' — restart the server to apply');
           return refreshAll();
         }).catch(function (err) { toast(err.message, true); });
@@ -377,7 +303,7 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
       actions.appendChild(button('Remove', 'danger', function () {
         if (!window.confirm('Remove ' + item.project + ' and its config folder from this server? The jar and configs will be deleted.')) { return; }
         request(api + '/plugins?project=' + encodeURIComponent(item.project) + '&confirm=' + encodeURIComponent(item.project), {method: 'DELETE'})
-          .then(function () { markStaged(); toast('Removed ' + item.project + ' and its configs — restart the server to unload it'); return refreshAll(); })
+          .then(function () { toast('Removed ' + item.project + ' and its configs — restart the server to unload it'); return refreshAll(); })
           .catch(function (err) { toast(err.message, true); });
       }));
       tr.appendChild(actions);
@@ -484,137 +410,6 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
   function refreshAll() {
     return loadInstalled().then(function () { return loadSchedules(); }).then(function () { return checkUpdates(true); });
   }
-  var promotion = null;
-
-  function renderPromotion(preview) {
-    promotion = preview;
-    promoDiff.textContent = '';
-    var hasPlugins = preview.plugins && preview.plugins.length > 0;
-    var hasFiles = preview.files && preview.files.length > 0;
-    if (!hasPlugins && !hasFiles) {
-      promoStatus.textContent = 'No plugin or config differences.';
-      promoApply.disabled = true;
-      return;
-    }
-    promoStatus.textContent = 'Target: ' + preview.target_name + '. Select what to stage.';
-    if (hasPlugins) {
-      var pluginBox = document.createElement('div');
-      pluginBox.className = 'promo-section';
-      var pluginLabel = document.createElement('label');
-      pluginLabel.className = 'check';
-      var pluginCheck = document.createElement('input');
-      pluginCheck.type = 'checkbox';
-      pluginCheck.id = 'promo-plugins';
-      pluginCheck.checked = true;
-      pluginLabel.appendChild(pluginCheck);
-      pluginLabel.appendChild(document.createTextNode(' Plugin set (' + preview.plugins.length + ' change(s))'));
-      pluginBox.appendChild(pluginLabel);
-      var table = document.createElement('table');
-      preview.plugins.forEach(function (change) {
-        var tr = document.createElement('tr');
-        tr.appendChild(cell(change.project, 'name'));
-        tr.appendChild(cell(change.change));
-        tr.appendChild(cell(change.current || '—'));
-        tr.appendChild(cell(change.next || '—'));
-        table.appendChild(tr);
-      });
-      pluginBox.appendChild(table);
-      promoDiff.appendChild(pluginBox);
-    }
-    if (hasFiles) {
-      var fileBox = document.createElement('div');
-      fileBox.className = 'promo-section';
-      var title = document.createElement('div');
-      title.className = 'meta';
-      title.textContent = 'Config files';
-      fileBox.appendChild(title);
-      preview.files.forEach(function (file) {
-        var label = document.createElement('label');
-        label.className = 'check';
-        label.style.display = 'flex';
-        label.style.margin = '.15rem 0';
-        var check = document.createElement('input');
-        check.type = 'checkbox';
-        check.checked = true;
-        check.setAttribute('data-promo-file', file.path);
-        label.appendChild(check);
-        var code = document.createElement('code');
-        code.textContent = file.path;
-        label.appendChild(code);
-        var status = document.createElement('span');
-        status.className = 'meta';
-        status.textContent = ' ' + file.status;
-        label.appendChild(status);
-        fileBox.appendChild(label);
-        if (file.diff) {
-          var details = document.createElement('details');
-          details.style.margin = '0 0 .35rem 1.3rem';
-          var summary = document.createElement('summary');
-          summary.className = 'meta';
-          summary.textContent = 'View diff';
-          details.appendChild(summary);
-          var pre = document.createElement('pre');
-          pre.textContent = file.diff;
-          pre.style.whiteSpace = 'pre-wrap';
-          pre.style.maxHeight = '18rem';
-          pre.style.overflow = 'auto';
-          pre.style.fontSize = '.72rem';
-          pre.style.margin = '.25rem 0 0';
-          details.appendChild(pre);
-          fileBox.appendChild(details);
-        }
-      });
-      promoDiff.appendChild(fileBox);
-    }
-    promoApply.disabled = false;
-  }
-
-  function loadPromotion() {
-    if (!promoLoad) { return; }
-    promoLoad.disabled = true;
-    promoStatus.textContent = 'Comparing dev and production…';
-    request(api + '/promotion').then(function (preview) {
-      renderPromotion(preview);
-    }).catch(function (err) {
-      promoStatus.textContent = err.message;
-    }).finally(function () { promoLoad.disabled = false; });
-  }
-
-  function applyPromotion() {
-    if (!promotion) { return; }
-    var files = Array.prototype.map.call(
-      promoDiff.querySelectorAll('input[data-promo-file]:checked'),
-      function (el) { return el.getAttribute('data-promo-file'); }
-    );
-    var pluginCheck = document.getElementById('promo-plugins');
-    var plugins = !!(pluginCheck && pluginCheck.checked);
-    if (!plugins && files.length === 0) {
-      toast('Select at least one change to promote', true);
-      return;
-    }
-    promoApply.disabled = true;
-    request(api + '/promotion', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({plugins: plugins, files: files})
-    }).then(function (result) {
-      promoStatus.textContent = 'Staged ' + result.plugins + ' plugin change(s) and ' + result.files + ' file(s). Restart production to deploy.';
-      var link = document.createElement('a');
-      link.href = base + 'servers/' + encodeURIComponent(promotion.target_id);
-      link.textContent = ' Open production console';
-      promoStatus.appendChild(link);
-      toast('Changes staged on production; restart it when ready');
-    }).catch(function (err) {
-      toast(err.message, true);
-    }).finally(function () { promoApply.disabled = false; });
-  }
-
-  function markStaged() {
-    if (!devbox) { return; }
-    devbox.classList.add('pending');
-    if (devCreate) { devCreate.classList.add('primary'); }
-    if (devStatus) { devStatus.textContent = 'Changes staged; create a dev clone to test them.'; }
-  }
   function install(entry) {
     if (installing) { return Promise.resolve(); }
     installing = true;
@@ -624,7 +419,6 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({provider: entry.provider, project: entry.project, name: entry.name})
     }).then(function (result) {
-      markStaged();
       toast('Installed ' + result.plugin.project + ' ' + result.plugin.version + ' — restart the server to load it');
       return refreshAll();
     }).catch(function (err) {
@@ -688,30 +482,6 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
       resultsEl.textContent = err.message;
     });
   }
-  if (devCreate && devOwner && devFresh && devStatus) {
-    devCreate.addEventListener('click', function () {
-      var owner = devOwner.value.trim();
-      if (!owner) { toast('Enter your Minecraft username', true); return; }
-      devCreate.disabled = true;
-      devStatus.textContent = 'Cloning the current server files…';
-      request(api + '/dev', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({owner_username: owner, fresh_world: devFresh.checked})
-      }).then(function (result) {
-        devStatus.innerHTML = '';
-        devStatus.appendChild(document.createTextNode('Dev server created: '));
-        var link = document.createElement('a');
-        link.href = base + 'servers/' + encodeURIComponent(result.id);
-        link.textContent = result.name;
-        devStatus.appendChild(link);
-        toast('Dev server created');
-      }).catch(function (err) {
-        devStatus.textContent = '';
-        toast(err.message, true);
-      }).finally(function () { devCreate.disabled = false; });
-    });
-  }
   jenkinsInstall.addEventListener('click', function () {
     var job = jenkinsURL.value.trim();
     if (!job) { toast('Enter a Jenkins job URL', true); return; }
@@ -739,7 +509,6 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
     submit.disabled = true;
     request(api + '/plugins/upload', {method: 'POST', body: form})
       .then(function (result) {
-        markStaged();
         toast('Installed ' + result.plugin.project + ' ' + result.plugin.version + ' — restart the server to load it');
         uploadForm.reset();
         return refreshAll();
@@ -747,11 +516,6 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
       .catch(function (err) { toast(err.message, true); })
       .finally(function () { submit.disabled = false; });
   });
-  if (promoLoad) {
-    promoLoad.addEventListener('click', loadPromotion);
-    promoApply.addEventListener('click', applyPromotion);
-    loadPromotion();
-  }
   if (autoForm) {
     autoForm.addEventListener('submit', function (e) {
       e.preventDefault();

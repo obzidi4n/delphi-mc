@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 
 	"delphi.dev/delphi/internal/auth"
 	"delphi.dev/delphi/internal/store"
@@ -95,7 +94,6 @@ type CreateRequest struct {
 
 	DevOf        string
 	DevWhitelist []string
-	DevExpiresAt *time.Time
 }
 
 var sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -182,7 +180,6 @@ func (c *Servers) Create(ctx context.Context, p Principal, req CreateRequest) (s
 		Plugins:         req.Plugins,
 		DevOf:           req.DevOf,
 		DevWhitelist:    req.DevWhitelist,
-		DevExpiresAt:    req.DevExpiresAt,
 	})
 	if err != nil {
 		return store.Server{}, err

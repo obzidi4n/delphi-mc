@@ -60,7 +60,6 @@ type Server struct {
 	PendingSince   *time.Time
 	DevOf          string
 	DevWhitelist   []string
-	DevExpiresAt   *time.Time
 }
 
 // ServerPlugin is a managed plugin resolved for a server.
@@ -88,7 +87,7 @@ const serverColumns = `s.id, s.org_id, s.node_id, s.name, s.desired_state, s.des
 	s.base, s.template_id, s.template_version, s.variables, s.files, s.mc_version, s.plugins,
 	s.restart_policy, s.network_id, s.network_role,
 	s.pending_plugins, s.pending_files, s.pending_since,
-	s.dev_of, s.dev_whitelist, s.dev_expires_at`
+	s.dev_of, s.dev_whitelist`
 
 func scanServer(row pgx.Row) (Server, error) {
 	var s Server
@@ -99,7 +98,7 @@ func scanServer(row pgx.Row) (Server, error) {
 		&s.Base, &s.TemplateID, &s.TemplateVersion, &s.Variables, &s.Files,
 		&s.MCVersion, &s.Plugins, &s.RestartPolicy, &s.NetworkID, &s.NetworkRole,
 		&s.PendingPlugins, &s.PendingFiles, &s.PendingSince,
-		&s.DevOf, &s.DevWhitelist, &s.DevExpiresAt)
+		&s.DevOf, &s.DevWhitelist)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Server{}, ErrNoServer
 	}
@@ -158,14 +157,14 @@ func (d *DB) CreateServer(ctx context.Context, s Server) (Server, error) {
 		insert into servers (id, org_id, node_id, name, desired_state, desired_revision,
 			observed_state, applied_revision, kill_requested, accept_eula, image, java_version,
 			memory_mb, cpu_cores, port, jar_url, jar_sha256, base, template_id, template_version,
-			variables, files, mc_version, plugins, dev_of, dev_whitelist, dev_expires_at)
+			variables, files, mc_version, plugins, dev_of, dev_whitelist)
 		select $1, n.org_id, n.id, $3, $4, 1, 'unknown', 0, false, $5, $6, $7, $8, $9, $10, $11, $12,
-			$13, $14, $15, $16, $17, $18, $19, $20, $21, $22
+			$13, $14, $15, $16, $17, $18, $19, $20, $21
 		from nodes n where n.id = $2`,
 		s.ID, s.NodeID, s.Name, s.DesiredState, s.AcceptEULA, s.Image, s.JavaVersion,
 		s.MemoryMB, s.CPUCores, s.Port, s.JarURL, s.JarSHA256,
 		s.Base, s.TemplateID, s.TemplateVersion, s.Variables, s.Files, s.MCVersion, s.Plugins,
-		s.DevOf, s.DevWhitelist, s.DevExpiresAt)
+		s.DevOf, s.DevWhitelist)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -270,13 +269,6 @@ func (d *DB) ListDevServers(ctx context.Context, sourceID string) ([]Server, err
 	return d.queryServers(ctx, `select `+serverColumns+` from servers s
 		where s.deleted_at is null and s.dev_of = $1
 		order by s.created_at, s.id`, sourceID)
-}
-
-// ExpiredDevServers returns temporary clones past their expiry time.
-func (d *DB) ExpiredDevServers(ctx context.Context, now time.Time) ([]Server, error) {
-	return d.queryServers(ctx, `select `+serverColumns+` from servers s
-		where s.deleted_at is null and s.dev_of <> '' and s.dev_expires_at is not null and s.dev_expires_at < $1
-		order by s.dev_expires_at`, now)
 }
 
 // SetPlugins replaces the managed plugin set without bumping the desired

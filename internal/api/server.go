@@ -115,6 +115,7 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET "+s.base+"servers/{id}", s.renderConsole)
 	mux.HandleFunc("GET "+s.base+"servers/{id}/files", s.renderFiles)
 	mux.HandleFunc("GET "+s.base+"servers/{id}/plugins", s.renderPluginsPage)
+	mux.HandleFunc("GET "+s.base+"servers/{id}/clones", s.renderClonesPage)
 	mux.HandleFunc("GET "+s.base+"servers/{id}/files/download", s.downloadFile)
 	mux.HandleFunc("GET "+s.base+"audit", s.renderAudit)
 	mux.HandleFunc("GET "+s.base+"groups", s.renderGroups)
