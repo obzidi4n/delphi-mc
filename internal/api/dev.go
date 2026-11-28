@@ -54,7 +54,11 @@ func (s *server) createDevServer(w http.ResponseWriter, r *http.Request) {
 	if body.FreshWorld != nil {
 		fresh = *body.FreshWorld
 	}
-	result, err := service.Create(r.Context(), principal, r.PathValue("id"), body.OwnerUsername, fresh)
+	port := 0
+	if body.Port != nil {
+		port = *body.Port
+	}
+	result, err := service.Create(r.Context(), principal, r.PathValue("id"), body.OwnerUsername, fresh, port)
 	if err != nil {
 		writeCapabilityError(w, err)
 		return

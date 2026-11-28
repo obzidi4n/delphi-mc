@@ -1503,6 +1503,7 @@ components:
       properties:
         owner_username: { type: string }
         fresh_world: { type: boolean }
+        port: { type: integer }
     ServerDTO:
       type: object
       required:

@@ -91,7 +91,7 @@ type DevCreateResult struct {
 
 // Create clones a server's current on-disk state into a minimal, whitelisted
 // dev server. The production server remains running.
-func (d *Dev) Create(ctx context.Context, p Principal, sourceID, ownerName string, freshWorld bool) (DevCreateResult, error) {
+func (d *Dev) Create(ctx context.Context, p Principal, sourceID, ownerName string, freshWorld bool, port int) (DevCreateResult, error) {
 	ownerName = strings.TrimSpace(ownerName)
 	if ownerName == "" || len(ownerName) > 32 || strings.ContainsAny(ownerName, " /\\") {
 		return DevCreateResult{}, invalid("a Minecraft username is required")
@@ -148,7 +148,7 @@ func (d *Dev) Create(ctx context.Context, p Principal, sourceID, ownerName strin
 	createTarget := func(name string) (store.Server, error) {
 		return d.Servers.Create(ctx, p, CreateRequest{
 			Name: name, NodeID: source.NodeID, Image: source.Image,
-			MemoryMB: memory, CPUCores: 1, Port: 0,
+			MemoryMB: memory, CPUCores: 1, Port: port,
 			JarURL: source.JarURL, JarSHA256: source.JarSHA256,
 			JavaVersion: source.JavaVersion,
 			AcceptEULA:  source.AcceptEULA, Base: source.Base,

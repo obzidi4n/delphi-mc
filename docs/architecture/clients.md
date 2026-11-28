@@ -110,9 +110,12 @@ For unattended operation, the page's cron form creates a schedule with action
 server shows the lead-in, the **Current Clones** table, and the **Clone this
 Server** form. Current Clones shows the clone, tester, state, creation time,
 difference review, and actions: Console, Plugins, and Delete. Clone creation
-calls `POST /api/v1/servers/{id}/dev` with `{owner_username, fresh_world?}`.
-Clones persist until explicitly deleted; there is no automatic expiry or
-cleanup loop. Clones are unavailable for Velocity proxies.
+calls `POST /api/v1/servers/{id}/dev` with
+`{owner_username, fresh_world?, port?}`. The port is optional; blank/zero
+allocates the lowest free port on the node. A fixed port is useful when external
+whitelisting needs a stable endpoint. Clones persist until explicitly deleted;
+there is no automatic expiry or cleanup loop. Clones are unavailable for
+Velocity proxies.
 
 A clone's Clones page shows its source, tester, creation time, and the **Changes
 to production** panel. `GET /servers/{id}/promotion` compares its plugin set and

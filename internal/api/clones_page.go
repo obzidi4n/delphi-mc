@@ -10,6 +10,7 @@ type cloneRow struct {
 	Name    string
 	Tester  string
 	State   string
+	Port    int
 	Created string
 }
 
@@ -24,6 +25,7 @@ type clonesPage struct {
 	SourceName     string
 	Tester         string
 	Created        string
+	Port           int
 	PendingPlugins bool
 	PendingFiles   []string
 	Proxy          bool
@@ -52,7 +54,7 @@ func (s *server) renderClonesPage(w http.ResponseWriter, r *http.Request) {
 	data := clonesPage{
 		BasePath: s.base, Email: user.Email, ID: srv.ID, Name: srv.Name,
 		Base: srv.Base, State: srv.SummaryState, DevOf: srv.DevOf,
-		PendingPlugins: srv.PendingPlugins, PendingFiles: srv.PendingFiles,
+		Port: srv.Port, PendingPlugins: srv.PendingPlugins, PendingFiles: srv.PendingFiles,
 		Proxy: srv.Base == "velocity",
 	}
 	if data.State == "" {
@@ -81,7 +83,7 @@ func (s *server) renderClonesPage(w http.ResponseWriter, r *http.Request) {
 					state = clone.ObservedState
 				}
 				data.Clones = append(data.Clones, cloneRow{
-					ID: clone.ID, Name: clone.Name, State: state,
+					ID: clone.ID, Name: clone.Name, State: state, Port: clone.Port,
 					Tester:  strings.Join(clone.DevWhitelist, ", "),
 					Created: clone.CreatedAt.Format("2006-01-02 15:04"),
 				})
@@ -172,7 +174,7 @@ var clonesTemplate = topbarPage("clones", `<!doctype html>
  <section class="panel">
   <h2>Clone of {{.SourceName}}</h2>
   <p class="meta">Changes made in this clone stay here until you promote them. <a href="{{.BasePath}}servers/{{.DevOf}}/clones">Open production clones</a>.</p>
-  <p class="meta">Tester: {{if .Tester}}{{.Tester}}{{else}}—{{end}} · Created: {{if .Created}}{{.Created}}{{else}}—{{end}}</p>
+  <p class="meta">Tester: {{if .Tester}}{{.Tester}}{{else}}—{{end}} · Port: {{.Port}} · Created: {{if .Created}}{{.Created}}{{else}}—{{end}}</p>
  </section>
  <section id="promotion" class="panel">
   <div class="row" style="justify-content:space-between">
@@ -199,12 +201,13 @@ var clonesTemplate = topbarPage("clones", `<!doctype html>
   <h2>Current Clones</h2>
   {{if .CloneError}}<p class="meta">{{.CloneError}}</p>{{else if .Clones}}
   <table>
-   <tr><th>Clone</th><th>Tester</th><th>State</th><th>Created</th><th>Changes</th><th>Actions</th></tr>
+   <tr><th>Clone</th><th>Tester</th><th>State</th><th>Port</th><th>Created</th><th>Changes</th><th>Actions</th></tr>
    {{range .Clones}}
    <tr>
     <td class="name"><a href="{{$.BasePath}}servers/{{.ID}}/clones">{{.Name}}</a></td>
     <td>{{if .Tester}}{{.Tester}}{{else}}—{{end}}</td>
     <td>{{.State}}</td>
+    <td>{{.Port}}</td>
     <td>{{.Created}}</td>
     <td><button type="button" data-review="{{.ID}}">Review changes</button></td>
     <td class="actions">
@@ -221,10 +224,11 @@ var clonesTemplate = topbarPage("clones", `<!doctype html>
   <h2>Clone this Server</h2>
   <div class="row">
    <input id="clone-owner" style="flex:1;min-width:12rem" placeholder="Your Minecraft username" maxlength="32">
+   <input id="clone-port" type="number" min="1024" max="65535" placeholder="Port (auto)" aria-label="Clone port (optional)" style="width:9rem">
    <label class="check"><input id="clone-fresh" type="checkbox"> fresh world</label>
    <button id="clone-create" class="primary" type="button">Create Clone</button>
   </div>
-  <p class="hint">The clone starts automatically with a random port and a whitelist containing only this Minecraft user. It has no proxy network. Delete it when you are finished.</p>
+  <p class="hint">Leave the port blank to allocate one automatically, or set a fixed port if you need to whitelist it externally. The clone starts automatically with a whitelist containing only this Minecraft user and has no proxy network. Delete it when you are finished.</p>
   <div id="clone-status"></div>
  </section>
  {{end}}
@@ -267,17 +271,28 @@ var clonesTemplate = topbarPage("clones", `<!doctype html>
   var create = document.getElementById('clone-create');
   if (create) {
     var owner = document.getElementById('clone-owner');
+    var portEl = document.getElementById('clone-port');
     var fresh = document.getElementById('clone-fresh');
     var status = document.getElementById('clone-status');
     create.addEventListener('click', function () {
       var name = owner.value.trim();
       if (!name) { toast('Enter your Minecraft username', true); return; }
+      var payload = {owner_username: name, fresh_world: fresh.checked};
+      var rawPort = portEl.value.trim();
+      if (rawPort) {
+        var port = Number(rawPort);
+        if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+          toast('Port must be between 1024 and 65535', true);
+          return;
+        }
+        payload.port = port;
+      }
       create.disabled = true;
       status.textContent = 'Cloning the current server files…';
       request(api + '/dev', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({owner_username: name, fresh_world: fresh.checked})
+        body: JSON.stringify(payload)
       }).then(function () {
         status.textContent = 'Clone created. Refreshing…';
         window.setTimeout(function () { window.location.reload(); }, 500);

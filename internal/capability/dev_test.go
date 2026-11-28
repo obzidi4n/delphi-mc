@@ -40,11 +40,11 @@ func TestCreateDevClonesAndWhitelistsOwner(t *testing.T) {
 	}}}
 	caller := &fakeDevCaller{}
 	dev := &Dev{Store: fs, Servers: &Servers{Store: fs}, Hub: caller, HTTP: mojang.Client(), MojangBase: mojang.URL}
-	result, err := dev.Create(context.Background(), testPrincipal, "s_prod", "owner", false)
+	result, err := dev.Create(context.Background(), testPrincipal, "s_prod", "owner", false, 25570)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Server.DevOf != "s_prod" || result.Server.Name != "survival dev" || result.Server.MemoryMB != 1024 {
+	if result.Server.DevOf != "s_prod" || result.Server.Name != "survival dev" || result.Server.MemoryMB != 1024 || result.Server.Port != 25570 {
 		t.Fatalf("dev server = %+v", result.Server)
 	}
 	if result.Server.DesiredState != "running" || len(result.Server.Plugins) != 1 {

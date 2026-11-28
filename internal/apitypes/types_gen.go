@@ -244,6 +244,7 @@ type CreatedUserDTO struct {
 type DevCreateRequest struct {
 	FreshWorld    *bool  `json:"fresh_world,omitempty"`
 	OwnerUsername string `json:"owner_username"`
+	Port          *int   `json:"port,omitempty"`
 }
 
 // EnrollRequest is generated from the spec.
