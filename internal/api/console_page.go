@@ -1,7 +1,6 @@
 package api
 
 import (
-	"html/template"
 	"net/http"
 	"strings"
 )
@@ -47,7 +46,7 @@ func (s *server) renderConsole(w http.ResponseWriter, r *http.Request) {
 	_ = consoleTemplate.Execute(w, data)
 }
 
-var consoleTemplate = template.Must(template.New("console").Parse(`<!doctype html>
+var consoleTemplate = topbarPage("console", `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Name}} · DelphiMC</title>
@@ -123,7 +122,7 @@ var consoleTemplate = template.Must(template.New("console").Parse(`<!doctype htm
 </style></head><body data-id="{{.ID}}" data-base="{{.BasePath}}" data-name="{{.Name}}" data-basekind="{{.Base}}">
 <header>
   <a class="brand" href="{{.BasePath}}">DelphiMC</a>
-  <nav>
+  <nav class="servernav">
     <a href="{{.BasePath}}servers/{{.ID}}" class="on">Console</a>
     <a href="{{.BasePath}}servers/{{.ID}}/files">Files</a>
     <a href="{{.BasePath}}servers/{{.ID}}/plugins">Plugins</a>
@@ -520,4 +519,4 @@ var consoleTemplate = template.Must(template.New("console").Parse(`<!doctype htm
   connect();
 })();
 </script>
-</body></html>`))
+</body></html>`)

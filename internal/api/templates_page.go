@@ -1,7 +1,6 @@
 package api
 
 import (
-	"html/template"
 	"net/http"
 )
 
@@ -21,7 +20,7 @@ func (s *server) renderTemplatesPage(w http.ResponseWriter, r *http.Request) {
 	_ = templatesTemplate.Execute(w, templatesPage{BasePath: s.base, Email: user.Email})
 }
 
-var templatesTemplate = template.Must(template.New("templates").Parse(`<!doctype html>
+var templatesTemplate = topbarPage("templates", `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Templates · DelphiMC</title>
@@ -314,4 +313,4 @@ var templatesTemplate = template.Must(template.New("templates").Parse(`<!doctype
   loadList();
 })();
 </script>
-</body></html>`))
+</body></html>`)

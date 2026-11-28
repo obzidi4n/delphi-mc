@@ -2,7 +2,6 @@ package api
 
 import (
 	"fmt"
-	"html/template"
 	"net/http"
 	"strings"
 	"time"
@@ -31,7 +30,7 @@ type pageData struct {
 	CreatedPassword string
 }
 
-var pageTemplate = template.Must(template.New("page").Parse(`<!doctype html>
+var pageTemplate = topbarPage("page", `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DelphiMC</title>
@@ -186,7 +185,7 @@ var pageTemplate = template.Must(template.New("page").Parse(`<!doctype html>
     {{else}}<p class="muted">No nodes enrolled.</p>{{end}}
   {{end}}
 {{end}}
-</main></body></html>`))
+</main></body></html>`)
 
 func (s *server) renderLogin(w http.ResponseWriter, r *http.Request, message, email string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

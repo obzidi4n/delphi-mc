@@ -1,7 +1,6 @@
 package api
 
 import (
-	"html/template"
 	"net/http"
 	"strings"
 
@@ -58,7 +57,7 @@ func (s *server) renderPluginsPage(w http.ResponseWriter, r *http.Request) {
 	_ = pluginsTemplate.Execute(w, data)
 }
 
-var pluginsTemplate = template.Must(template.New("plugins").Parse(`<!doctype html>
+var pluginsTemplate = topbarPage("plugins", `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plugins · {{.Name}} · DelphiMC</title>
@@ -125,7 +124,7 @@ var pluginsTemplate = template.Must(template.New("plugins").Parse(`<!doctype htm
 </style></head><body data-id="{{.ID}}" data-base="{{.BasePath}}" data-name="{{.Name}}" data-mc="{{.MCVersion}}">
 <header>
   <a class="brand" href="{{.BasePath}}">DelphiMC</a>
-  <nav>
+  <nav class="servernav">
     <a href="{{.BasePath}}servers/{{.ID}}">Console</a>
     <a href="{{.BasePath}}servers/{{.ID}}/files">Files</a>
     <a href="{{.BasePath}}servers/{{.ID}}/plugins" class="on">Plugins</a>
@@ -784,4 +783,4 @@ var pluginsTemplate = template.Must(template.New("plugins").Parse(`<!doctype htm
   }, 300000);
 })();
 </script></body></html>
-`))
+`)

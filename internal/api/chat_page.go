@@ -1,7 +1,6 @@
 package api
 
 import (
-	"html/template"
 	"net/http"
 )
 
@@ -27,7 +26,7 @@ func (s *server) renderChat(w http.ResponseWriter, r *http.Request) {
 	_ = chatTemplate.Execute(w, data)
 }
 
-var chatTemplate = template.Must(template.New("chat").Parse(`<!doctype html>
+var chatTemplate = topbarPage("chat", `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI · DelphiMC</title>
@@ -96,7 +95,6 @@ var chatTemplate = template.Must(template.New("chat").Parse(`<!doctype html>
     <a href="{{.BasePath}}audit">Audit</a>
     <a href="{{.BasePath}}chat" class="on">AI</a>
   </nav>
-  <span class="pill {{if .Enabled}}on{{end}}" id="status">{{if .Enabled}}{{.Model}}{{else}}not configured{{end}}</span>
   <span class="spacer"></span>
   <span class="muted">{{.Email}}</span>
   <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>
@@ -105,6 +103,7 @@ var chatTemplate = template.Must(template.New("chat").Parse(`<!doctype html>
 <main>
   <aside>
     <h2>AI operator</h2>
+    <p class="meta">{{if .Enabled}}{{.Model}}{{else}}not configured{{end}}</p>
     <button id="new">New conversation</button>
     <div id="convs"></div>
   </aside>
@@ -580,4 +579,4 @@ var chatTemplate = template.Must(template.New("chat").Parse(`<!doctype html>
   loadConversations();
 })();
 </script>
-</body></html>`))
+</body></html>`)

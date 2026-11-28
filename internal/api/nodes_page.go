@@ -2,7 +2,6 @@ package api
 
 import (
 	"encoding/pem"
-	"html/template"
 	"net/http"
 
 	"delphi.dev/delphi/internal/store"
@@ -47,7 +46,7 @@ func (s *server) downloadCA(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-var nodesTemplate = template.Must(template.New("nodes").Parse(`<!doctype html>
+var nodesTemplate = topbarPage("nodes", `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nodes · DelphiMC</title>
@@ -172,4 +171,4 @@ var nodesTemplate = template.Must(template.New("nodes").Parse(`<!doctype html>
   document.getElementById('refresh').addEventListener('click', function () { location.reload(); });
 })();
 </script>
-</body></html>`))
+</body></html>`)
