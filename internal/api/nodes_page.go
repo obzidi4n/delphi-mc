@@ -57,7 +57,12 @@ var nodesTemplate = template.Must(template.New("nodes").Parse(`<!doctype html>
  body{margin:0;background:#0d1117;color:#c9d1d9;font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
  header{display:flex;align-items:center;gap:.9rem;padding:.55rem .9rem;border-bottom:1px solid #21262d;background:#010409;flex-wrap:wrap}
  header a{color:#79c0ff;text-decoration:none}
- header a.on{color:#e6edf3}
+ header .brand{color:#e6edf3;font-weight:600}
+ header nav{display:flex;gap:1rem;flex:1;flex-wrap:wrap}
+ header nav a{color:#8b949e}
+ header nav a:hover,header nav a.on{color:#e6edf3}
+ header .spacer{flex:1}
+ header .sep{color:#30363d}
  h1{font-size:.95rem;margin:0;color:#e6edf3}
  main{max-width:64rem;margin:0 auto;padding:1.2rem}
  table{border-collapse:collapse;width:100%;margin:.6rem 0 1.2rem}
@@ -77,13 +82,17 @@ var nodesTemplate = template.Must(template.New("nodes").Parse(`<!doctype html>
  .pill{font-size:.72rem;padding:.1rem .45rem;border:1px solid #30363d;border-radius:999px;color:#8b949e}
 </style></head><body data-base="{{.BasePath}}">
 <header>
-  <a href="{{.BasePath}}">&larr; Fleet</a>
-  <a href="{{.BasePath}}nodes" class="on">Nodes</a>
-  <a href="{{.BasePath}}templates">Templates</a>
-  <a href="{{.BasePath}}audit">Audit</a>
-  <a href="{{.BasePath}}chat">AI</a>
-  <h1>Nodes</h1>
-  <span style="flex:1"></span><span class="muted">{{.Email}}</span>
+  <a class="brand" href="{{.BasePath}}">DelphiMC</a>
+  <nav>
+    <a href="{{.BasePath}}team">Team</a>
+    <a href="{{.BasePath}}groups">Groups</a>
+    <a href="{{.BasePath}}nodes" class="on">Nodes</a>
+    <a href="{{.BasePath}}templates">Templates</a>
+    <a href="{{.BasePath}}audit">Audit</a>
+    <a href="{{.BasePath}}chat">AI</a>
+  </nav>
+  <span class="spacer"></span><span class="muted">{{.Email}}</span>
+  <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>
 </header>
 <main>
   <h2>Add a node</h2>

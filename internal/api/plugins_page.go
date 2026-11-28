@@ -68,6 +68,16 @@ var pluginsTemplate = template.Must(template.New("plugins").Parse(`<!doctype htm
  body{margin:0;background:#0d1117;color:#c9d1d9;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;min-height:100vh}
  header{display:flex;align-items:center;gap:.9rem;padding:.55rem .9rem;border-bottom:1px solid #21262d;background:#010409;flex-wrap:wrap}
  header a{color:#79c0ff;text-decoration:none}
+ header .brand{color:#e6edf3;font-weight:600}
+ header nav{display:flex;align-items:center;gap:.9rem;flex:0 1 auto;flex-wrap:nowrap}
+ header nav a{color:#8b949e}
+ header nav a:hover,header nav a.on{color:#e6edf3}
+ header .sep{color:#30363d}
+ header .servername{color:#e6edf3;font-size:.95rem;font-weight:600}
+ header .btn, header button{background:#21262d;border:1px solid #30363d;border-radius:.35rem;color:#c9d1d9;padding:.28rem .6rem;font:inherit;cursor:pointer}
+ header .btn:hover, header button:hover{background:#30363d}
+ header .btn{text-decoration:none}
+ header .spacer{flex:1}
  h1{font-size:.95rem;margin:0;font-weight:600;color:#e6edf3}
  h2{font-size:.88rem;margin:0 0 .6rem;color:#e6edf3}
  .pill{font-size:.72rem;padding:.15rem .5rem;border-radius:999px;border:1px solid #30363d;text-transform:uppercase;letter-spacing:.04em;color:#8b949e}
@@ -114,14 +124,20 @@ var pluginsTemplate = template.Must(template.New("plugins").Parse(`<!doctype htm
  .loading{opacity:.55}
 </style></head><body data-id="{{.ID}}" data-base="{{.BasePath}}" data-name="{{.Name}}" data-mc="{{.MCVersion}}">
 <header>
-  <a href="{{.BasePath}}">&larr; Fleet</a>
-  <a href="{{.BasePath}}servers/{{.ID}}">Console</a>
-  <a href="{{.BasePath}}servers/{{.ID}}/files">Files</a>
-  <a href="{{.BasePath}}chat">AI</a>
-  <h1>{{.Name}}</h1>
+  <a class="brand" href="{{.BasePath}}">DelphiMC</a>
+  <nav>
+    <a href="{{.BasePath}}servers/{{.ID}}">Console</a>
+    <a href="{{.BasePath}}servers/{{.ID}}/files">Files</a>
+    <a href="{{.BasePath}}servers/{{.ID}}/plugins" class="on">Plugins</a>
+  </nav>
+  <span class="servername">{{.Name}}</span>
   <span class="pill">{{.Base}}</span>
   <span class="pill">{{.State}}</span>
   <span class="meta">Minecraft {{.MCVersion}}</span>
+  <span class="spacer"></span>
+  {{if not .DevOf}}<a class="btn" href="{{.BasePath}}servers/{{.ID}}/plugins#devbox" title="Create a temporary whitelisted copy">Clone</a>{{end}}
+  <span class="meta">{{.Email}}</span>
+  <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>
 </header>
 <main>
  {{if .DevOf}}
@@ -151,6 +167,7 @@ var pluginsTemplate = template.Must(template.New("plugins").Parse(`<!doctype htm
   {{else}}<p class="meta">No active dev clone.</p>{{end}}
  </section>
  {{end}}
+ {{if not .DevOf}}
  <section id="devbox" class="devbox{{if or .PendingPlugins .PendingFiles}} pending{{end}}">
   <div class="row" style="justify-content:space-between">
    <h2>Test in a dev server</h2>
@@ -169,6 +186,7 @@ var pluginsTemplate = template.Must(template.New("plugins").Parse(`<!doctype htm
   <p class="hint">The dev server gets a random port, 1 GB / 1 CPU, no proxy network, and a whitelist containing only this Minecraft user. It expires after 24 hours; restart it manually after testing plugin changes.</p>
   <div id="dev-status"></div>
  </section>
+ {{end}}
  <div class="grid">
   <div>
    <section>

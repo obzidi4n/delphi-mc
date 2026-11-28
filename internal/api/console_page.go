@@ -13,6 +13,7 @@ type consolePage struct {
 	Name     string
 	Base     string
 	State    string
+	DevOf    string
 }
 
 func (s *server) renderConsole(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +36,7 @@ func (s *server) renderConsole(w http.ResponseWriter, r *http.Request) {
 	}
 	data := consolePage{
 		BasePath: s.base, Email: user.Email, ID: srv.ID, Name: srv.Name,
-		Base: srv.Base, State: srv.SummaryState,
+		Base: srv.Base, State: srv.SummaryState, DevOf: srv.DevOf,
 	}
 	if data.State == "" {
 		data.State = srv.ObservedState
@@ -56,6 +57,15 @@ var consoleTemplate = template.Must(template.New("console").Parse(`<!doctype htm
  body{margin:0;background:#0d1117;color:#c9d1d9;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;height:100vh;display:flex;flex-direction:column}
  header{display:flex;align-items:center;gap:.9rem;padding:.55rem .9rem;border-bottom:1px solid #21262d;background:#010409;flex-wrap:wrap}
  header a{color:#79c0ff;text-decoration:none}
+ header .brand{color:#e6edf3;font-weight:600}
+ header nav{display:flex;align-items:center;gap:.9rem;flex:0 1 auto;flex-wrap:nowrap}
+ header nav a{color:#8b949e}
+ header nav a:hover,header nav a.on{color:#e6edf3}
+ header .sep{color:#30363d}
+ header .servername{color:#e6edf3;font-size:.95rem;font-weight:600}
+ header .btn, header button{background:#21262d;border:1px solid #30363d;border-radius:.35rem;color:#c9d1d9;padding:.28rem .6rem;font:inherit;cursor:pointer}
+ header .btn:hover, header button:hover{background:#30363d}
+ header .btn{text-decoration:none}
  h1{font-size:.95rem;margin:0;font-weight:600;color:#e6edf3}
  .pill{font-size:.72rem;padding:.15rem .5rem;border-radius:999px;border:1px solid #30363d;text-transform:uppercase;letter-spacing:.04em}
  .pill.live{color:#3fb950;border-color:#238636}
@@ -112,21 +122,24 @@ var consoleTemplate = template.Must(template.New("console").Parse(`<!doctype htm
  footer{color:#6e7681;font-size:.75rem;padding:.25rem .9rem;border-top:1px solid #21262d;background:#010409}
 </style></head><body data-id="{{.ID}}" data-base="{{.BasePath}}" data-name="{{.Name}}" data-basekind="{{.Base}}">
 <header>
-  <a href="{{.BasePath}}">&larr; Fleet</a>
-  <a href="{{.BasePath}}chat">AI</a>
-  <a href="{{.BasePath}}servers/{{.ID}}/files">Files</a>
-  <a href="{{.BasePath}}servers/{{.ID}}/plugins">Plugins</a>
-  <a href="{{.BasePath}}servers/{{.ID}}/plugins" title="Create a temporary whitelisted copy">Test in dev</a>
-  <h1>{{.Name}}</h1>
+  <a class="brand" href="{{.BasePath}}">DelphiMC</a>
+  <nav>
+    <a href="{{.BasePath}}servers/{{.ID}}" class="on">Console</a>
+    <a href="{{.BasePath}}servers/{{.ID}}/files">Files</a>
+    <a href="{{.BasePath}}servers/{{.ID}}/plugins">Plugins</a>
+  </nav>
+  <span class="servername">{{.Name}}</span>
   <span class="pill off" id="status">connecting</span>
   <span class="pill" id="state">{{.State}}</span>
   <span class="pill">{{.Base}}</span>
   <span class="metrics" id="metrics">cpu – · mem –</span>
   <span class="spacer"></span>
+  {{if not .DevOf}}<a class="btn" href="{{.BasePath}}servers/{{.ID}}/plugins#devbox" title="Create a temporary whitelisted copy">Clone</a>{{end}}
   <button data-power="start">Start</button>
   <button data-power="restart">Restart</button>
   <button data-power="stop">Stop</button>
   <button data-power="kill">Kill</button>
+  <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>
 </header>
 <div class="wrap">
  <div class="mainrow">

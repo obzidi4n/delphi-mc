@@ -87,14 +87,24 @@ var chatTemplate = template.Must(template.New("chat").Parse(`<!doctype html>
  .tablewrap{overflow-x:auto;max-width:100%}
 </style></head><body data-base="{{.BasePath}}" data-enabled="{{if .Enabled}}1{{else}}0{{end}}">
 <header>
-  <a href="{{.BasePath}}">&larr; Fleet</a><h1>AI operator</h1>
+  <a class="brand" href="{{.BasePath}}">DelphiMC</a>
+  <nav>
+    <a href="{{.BasePath}}team">Team</a>
+    <a href="{{.BasePath}}groups">Groups</a>
+    <a href="{{.BasePath}}nodes">Nodes</a>
+    <a href="{{.BasePath}}templates">Templates</a>
+    <a href="{{.BasePath}}audit">Audit</a>
+    <a href="{{.BasePath}}chat" class="on">AI</a>
+  </nav>
   <span class="pill {{if .Enabled}}on{{end}}" id="status">{{if .Enabled}}{{.Model}}{{else}}not configured{{end}}</span>
-  <span style="flex:1"></span>
+  <span class="spacer"></span>
   <span class="muted">{{.Email}}</span>
+  <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>
 </header>
 {{if not .Enabled}}<div class="banner">No model provider is configured. Set [ai] base_url and model in the panel config.</div>{{end}}
 <main>
   <aside>
+    <h2>AI operator</h2>
     <button id="new">New conversation</button>
     <div id="convs"></div>
   </aside>

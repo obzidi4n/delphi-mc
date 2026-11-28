@@ -14,6 +14,7 @@ type filesPage struct {
 	ID             string
 	Name           string
 	Version        string
+	DevOf          string
 	PropertiesJSON template.JS
 }
 
@@ -40,7 +41,7 @@ func (s *server) renderFiles(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_ = filesTemplate.Execute(w, filesPage{
 		BasePath: s.base, Email: user.Email, ID: srv.ID, Name: srv.Name,
-		Version: srv.MCVersion, PropertiesJSON: template.JS(properties),
+		Version: srv.MCVersion, DevOf: srv.DevOf, PropertiesJSON: template.JS(properties),
 	})
 }
 
@@ -54,6 +55,16 @@ var filesTemplate = template.Must(template.New("files").Parse(`<!doctype html>
  body{margin:0;background:#0d1117;color:#c9d1d9;font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;height:100vh;display:flex;flex-direction:column}
  header{display:flex;align-items:center;gap:.9rem;padding:.55rem .9rem;border-bottom:1px solid #21262d;background:#010409}
  header a{color:#79c0ff;text-decoration:none}
+ header .brand{color:#e6edf3;font-weight:600}
+ header nav{display:flex;align-items:center;gap:.9rem;flex:0 1 auto;flex-wrap:nowrap}
+ header nav a{color:#8b949e}
+ header nav a:hover,header nav a.on{color:#e6edf3}
+ header .sep{color:#30363d}
+ header .servername{color:#e6edf3;font-size:.95rem;font-weight:600}
+ header .btn, header button{background:#21262d;border:1px solid #30363d;border-radius:.35rem;color:#c9d1d9;padding:.28rem .6rem;font:inherit;cursor:pointer}
+ header .btn:hover, header button:hover{background:#30363d}
+ header .btn{text-decoration:none}
+ header .spacer{flex:1}
  h1{font-size:.95rem;margin:0;color:#e6edf3}
  main{flex:1;display:flex;min-height:0}
  aside{width:17rem;border-right:1px solid #21262d;display:flex;flex-direction:column;min-height:0}
@@ -107,13 +118,17 @@ var filesTemplate = template.Must(template.New("files").Parse(`<!doctype html>
  .nbtDownload{display:none;color:#79c0ff;text-decoration:none;padding:.3rem .65rem;border:1px solid #30363d;border-radius:.35rem}
 </style></head><body data-id="{{.ID}}" data-base="{{.BasePath}}" data-version="{{.Version}}">
 <header>
-  <a href="{{.BasePath}}">&larr; Fleet</a>
-  <a href="{{.BasePath}}servers/{{.ID}}">Console</a>
-  <a href="{{.BasePath}}servers/{{.ID}}/plugins">Plugins</a>
-  <a href="{{.BasePath}}servers/{{.ID}}/plugins" title="Create a temporary whitelisted copy">Test in dev</a>
-  <a href="{{.BasePath}}chat">AI</a>
-  <h1>{{.Name}} · Files</h1>
-  <span style="flex:1"></span><span class="status">{{.Email}}</span>
+  <a class="brand" href="{{.BasePath}}">DelphiMC</a>
+  <nav>
+    <a href="{{.BasePath}}servers/{{.ID}}">Console</a>
+    <a href="{{.BasePath}}servers/{{.ID}}/files" class="on">Files</a>
+    <a href="{{.BasePath}}servers/{{.ID}}/plugins">Plugins</a>
+  </nav>
+  <span class="servername">{{.Name}} · Files</span>
+  <span class="spacer"></span>
+  {{if not .DevOf}}<a class="btn" href="{{.BasePath}}servers/{{.ID}}/plugins#devbox" title="Create a temporary whitelisted copy">Clone</a>{{end}}
+  <span class="status">{{.Email}}</span>
+  <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>
 </header>
 <script type="application/json" id="propertiesReference">{{.PropertiesJSON}}</script>
 <main>

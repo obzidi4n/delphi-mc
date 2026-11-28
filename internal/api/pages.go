@@ -40,6 +40,7 @@ var pageTemplate = template.Must(template.New("page").Parse(`<!doctype html>
  body{margin:0;font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
  header{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.9rem 1.25rem;border-bottom:1px solid #8884}
  h1{font-size:1.1rem;margin:0;letter-spacing:-.01em}
+ .brand{font-size:1.1rem;font-weight:600;letter-spacing:-.01em;color:inherit;text-decoration:none}
  nav{display:flex;gap:1rem;flex:1}
  nav a{color:inherit;text-decoration:none;opacity:.75}
  nav a:hover,nav a.on{opacity:1}
@@ -60,9 +61,8 @@ var pageTemplate = template.Must(template.New("page").Parse(`<!doctype html>
  section h3{margin:.1rem 0 .5rem;font-size:1rem}
 </style></head><body>
 {{$base := .BasePath}}
-<header><h1>DelphiMC</h1>
+<header><a class="brand" href="{{$base}}">DelphiMC</a>
 {{if .Email}}<nav>
- <a href="{{$base}}" {{if eq .Page "home"}}class="on"{{end}}>Fleet</a>
  <a href="{{$base}}team" {{if eq .Page "team"}}class="on"{{end}}>Team</a>
  <a href="{{$base}}groups" {{if eq .Page "groups"}}class="on"{{end}}>Groups</a>
  <a href="{{$base}}nodes">Nodes</a>

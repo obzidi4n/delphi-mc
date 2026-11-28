@@ -273,3 +273,47 @@ func TestViewerCannotListTeam(t *testing.T) {
 		t.Fatalf("viewer saw the team: %d\n%s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestPreferredTopNavigation(t *testing.T) {
+	h, _, _, _ := newAdminHandler(t, []string{"*"})
+	for _, path := range []string{"/", "/nodes", "/templates", "/team", "/groups", "/audit"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.AddCookie(loginCookie(t, h))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		body := rec.Body.String()
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status %d", path, rec.Code)
+		}
+		if strings.Contains(body, ">Fleet<") {
+			t.Fatalf("%s still has a Fleet nav item", path)
+		}
+		for _, want := range []string{"DelphiMC", ">Team<", ">Nodes<", ">Templates<"} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("%s missing %q", path, want)
+			}
+		}
+	}
+}
+
+func TestServerTopNavigationHasCloneAndFilesPlugins(t *testing.T) {
+	h, _, _, _ := newAdminHandler(t, []string{"*"})
+	for _, path := range []string{"/servers/s_1", "/servers/s_1/files", "/servers/s_1/plugins"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.AddCookie(loginCookie(t, h))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status = %d: %s", path, rec.Code, rec.Body.String())
+		}
+		body := rec.Body.String()
+		for _, want := range []string{">Clone<", ">Console<", ">Files<", ">Plugins<"} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("%s missing %q", path, want)
+			}
+		}
+		if strings.Contains(body, ">Fleet<") || strings.Contains(body, "Test in dev") {
+			t.Fatalf("%s contains removed nav item", path)
+		}
+	}
+}
