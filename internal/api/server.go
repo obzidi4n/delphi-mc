@@ -134,6 +134,7 @@ func New(opts Options) (http.Handler, error) {
 	mux.HandleFunc("GET "+s.base+"ws/servers/{id}", s.consoleSocket)
 
 	mux.HandleFunc("GET "+s.base+"api/v1/nodes", s.listNodes)
+	mux.HandleFunc("DELETE "+s.base+"api/v1/nodes/{id}", s.deleteNode)
 	mux.HandleFunc("POST "+s.base+"api/v1/nodes/{id}/revoke", s.revokeNode)
 	mux.HandleFunc("POST "+s.base+"api/v1/nodes/{id}/drain", s.drainNode)
 	mux.HandleFunc("POST "+s.base+"api/v1/fleet/agent-update", s.uploadAgentUpdate)

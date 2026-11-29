@@ -73,6 +73,8 @@ var nodesTemplate = topbarPage("nodes", `<!doctype html>
  .notice{padding:.6rem .8rem;border:1px solid #9e6a03;border-radius:.4rem;background:#1c1608;color:#e3b341;margin:.7rem 0}
  .err{color:#ff7b72;margin:.5rem 0;white-space:pre-wrap}
  .ok{color:#3fb950}
+ .danger{color:#ff7b72;border-color:#8b2c2c}
+ .danger:hover{background:#3d1114}
  button{padding:.4rem .8rem;border-radius:.4rem;border:1px solid #30363d;background:#21262d;color:inherit;cursor:pointer;font:inherit}
  button:hover{background:#30363d}
  button:disabled{opacity:.5;cursor:default}
@@ -113,15 +115,17 @@ var nodesTemplate = topbarPage("nodes", `<!doctype html>
   <h2>Enrolled nodes</h2>
   {{if .Nodes}}
   <table>
-    <tr><th>Name</th><th>Status</th><th>Version</th><th>FS</th><th>Last seen</th></tr>
+    <tr><th>Name</th><th>Status</th><th>Version</th><th>FS</th><th>Last seen</th><th></th></tr>
     {{range .Nodes}}<tr>
       <td>{{.Name}}</td>
       <td>{{.Status}}{{if .RevokedAt}} · revoked{{end}}</td>
       <td>{{.AgentVersion}}</td>
       <td>{{.FSCapability}}</td>
       <td class="muted">{{if .LastSeen}}{{.LastSeen}}{{else}}-{{end}}</td>
+      <td><button class="danger" data-delete-node data-id="{{.ID}}" data-name="{{.Name}}">Delete</button></td>
     </tr>{{end}}
   </table>
+  <p class="muted">A node can only be deleted when it has no live servers. Deleting revokes its certificate.</p>
   {{else}}<p class="muted">No nodes enrolled yet. Enroll an agent above.</p>{{end}}
   <p class="muted">The agent is one daemon per host; it manages every Minecraft server on that node.</p>
   <p><a href="{{.BasePath}}servers/new">Create a server on a node</a></p>
@@ -169,6 +173,24 @@ var nodesTemplate = topbarPage("nodes", `<!doctype html>
     });
   });
   document.getElementById('refresh').addEventListener('click', function () { location.reload(); });
+  document.addEventListener('click', async function (ev) {
+    var button = ev.target.closest('button[data-delete-node]');
+    if (!button) { return; }
+    var id = button.dataset.id;
+    var name = button.dataset.name;
+    var typed = window.prompt('Type "' + name + '" to delete node "' + name + '".\n\nOnly nodes with no live servers can be deleted.', '');
+    if (typed === null) { return; }
+    if (typed !== name) { error.textContent = 'Node name did not match; nothing was deleted.'; return; }
+    button.disabled = true;
+    error.textContent = '';
+    try {
+      var res = await fetch(base + 'api/v1/nodes/' + encodeURIComponent(id) + '?confirm=' + encodeURIComponent(name), {
+        method: 'DELETE', credentials: 'same-origin'
+      });
+      if (!res.ok) { error.textContent = problem(await res.text()); button.disabled = false; return; }
+      location.reload();
+    } catch (e) { error.textContent = String(e); button.disabled = false; }
+  });
 })();
 </script>
 </body></html>`)

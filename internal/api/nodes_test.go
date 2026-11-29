@@ -24,16 +24,18 @@ import (
 // fakeNodes is an in-memory NodeStore; the channel test writes from a server
 // goroutine while the test reads.
 type fakeNodes struct {
-	mu           sync.Mutex
-	node         store.Node
-	enrollErr    error
-	helloVersion string
-	helloFS      string
-	touches      int
-	status       string
-	revoked      bool
-	tokenTTL     time.Duration
-	tokenOrg     string
+	mu             sync.Mutex
+	node           store.Node
+	enrollErr      error
+	helloVersion   string
+	helloFS        string
+	touches        int
+	status         string
+	revoked        bool
+	deleted        bool
+	nodeHasServers bool
+	tokenTTL       time.Duration
+	tokenOrg       string
 }
 
 func (f *fakeNodes) CreateEnrollmentToken(_ context.Context, orgID string, ttl time.Duration) (string, time.Time, error) {
@@ -110,6 +112,37 @@ func (f *fakeNodes) RevokeNode(_ context.Context, id string) error {
 	now := time.Now()
 	f.node.RevokedAt = &now
 	return nil
+}
+
+func (f *fakeNodes) NodeByID(_ context.Context, id string) (store.Node, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if id != f.node.ID || f.deleted {
+		return store.Node{}, store.ErrNoNode
+	}
+	return f.node, nil
+}
+
+func (f *fakeNodes) DeleteNode(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if id != f.node.ID || f.deleted {
+		return store.ErrNoNode
+	}
+	if f.nodeHasServers {
+		return store.ErrNodeHasServers
+	}
+	f.deleted = true
+	now := time.Now()
+	f.node.DeletedAt = &now
+	f.node.RevokedAt = &now
+	return nil
+}
+
+func (f *fakeNodes) wasDeleted() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.deleted
 }
 
 func (f *fakeNodes) snapshot() store.Node {
@@ -316,6 +349,35 @@ func TestRevoke(t *testing.T) {
 	}
 	if rec := adminRequest(h, http.MethodPost, "/api/v1/nodes/nope/revoke", nil); rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown node status = %d, want 404", rec.Code)
+	}
+}
+
+func TestDeleteNode(t *testing.T) {
+	nodes := &fakeNodes{node: store.Node{ID: "n_1", Name: "node-a"}}
+	h := newNodesHandler(t, nodes, nil)
+
+	if rec := adminRequest(h, http.MethodDelete, "/api/v1/nodes/n_1", nil); rec.Code != http.StatusBadRequest {
+		t.Fatalf("without confirm status = %d, want 400: %s", rec.Code, rec.Body.String())
+	}
+	if rec := adminRequest(h, http.MethodDelete, "/api/v1/nodes/n_1?confirm=wrong", nil); rec.Code != http.StatusBadRequest {
+		t.Fatalf("wrong confirm status = %d, want 400", rec.Code)
+	}
+	if rec := adminRequest(h, http.MethodDelete, "/api/v1/nodes/n_1?confirm=node-a", nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete status = %d, want 204: %s", rec.Code, rec.Body.String())
+	}
+	if !nodes.wasDeleted() {
+		t.Fatal("node was not deleted")
+	}
+	if rec := adminRequest(h, http.MethodDelete, "/api/v1/nodes/nope?confirm=node-a", nil); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown node status = %d, want 404", rec.Code)
+	}
+}
+
+func TestDeleteNodeRejectsServers(t *testing.T) {
+	nodes := &fakeNodes{node: store.Node{ID: "n_1", Name: "node-a"}, nodeHasServers: true}
+	h := newNodesHandler(t, nodes, nil)
+	if rec := adminRequest(h, http.MethodDelete, "/api/v1/nodes/n_1?confirm=node-a", nil); rec.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want 409: %s", rec.Code, rec.Body.String())
 	}
 }
 

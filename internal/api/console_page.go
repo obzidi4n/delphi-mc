@@ -66,6 +66,8 @@ var consoleTemplate = topbarPage("console", `<!doctype html>
  header .btn, header button{background:#21262d;border:1px solid #30363d;border-radius:.35rem;color:#c9d1d9;padding:.28rem .6rem;font:inherit;cursor:pointer}
  header .btn:hover, header button:hover{background:#30363d}
  header .btn{text-decoration:none}
+ header .danger{color:#ff7b72;border-color:#8b2c2c}
+ header .danger:hover{background:#3d1114}
  h1{font-size:.95rem;margin:0;font-weight:600;color:#e6edf3}
  .pill{font-size:.72rem;padding:.15rem .5rem;border-radius:999px;border:1px solid #30363d;text-transform:uppercase;letter-spacing:.04em}
  .pill.live{color:#3fb950;border-color:#238636}
@@ -137,6 +139,7 @@ var consoleTemplate = topbarPage("console", `<!doctype html>
   <button data-power="restart">Restart</button>
   <button data-power="stop">Stop</button>
   <button data-power="kill">Kill</button>
+  <button class="danger" id="delete-server" title="Delete this server">Delete</button>
   <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>
 </header>
 <div class="wrap">
@@ -492,6 +495,32 @@ var consoleTemplate = topbarPage("console", `<!doctype html>
 
   document.querySelectorAll('[data-power]').forEach(function (btn) {
     btn.addEventListener('click', function () { power(btn.dataset.power); });
+  });
+  document.getElementById('delete-server').addEventListener('click', function () {
+    var name = body.dataset.name || '';
+    var typed = window.prompt('Type "' + name + '" to delete this server.\n\nThe container stops and its data is kept for 7 days.', '');
+    if (typed === null) { return; }
+    if (typed !== name) {
+      appendLine('delete cancelled: server name did not match', 'err');
+      return;
+    }
+    var button = document.getElementById('delete-server');
+    button.disabled = true;
+    fetch(base + 'api/v1/servers/' + encodeURIComponent(id) + '?confirm=' + encodeURIComponent(name), {
+      method: 'DELETE', credentials: 'same-origin'
+    }).then(async function (res) {
+      if (!res.ok) {
+        var text = await res.text();
+        try { var p = JSON.parse(text); text = p.detail || p.title || text; } catch (e) {}
+        appendLine('delete failed: ' + text, 'err');
+        button.disabled = false;
+        return;
+      }
+      location.href = base;
+    }).catch(function (err) {
+      appendLine('delete failed: ' + String(err), 'err');
+      button.disabled = false;
+    });
   });
   searchEl.addEventListener('input', applySearch);
   document.getElementById('copy').addEventListener('click', function () {

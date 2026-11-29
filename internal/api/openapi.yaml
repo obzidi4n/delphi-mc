@@ -34,6 +34,28 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/NodeListDTO" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/v1/nodes/{id}:
+    delete:
+      operationId: deleteNode
+      summary: Delete an empty node
+      description: |
+        Tombstones the node and revokes its certificate. A node that still owns
+        live servers is rejected. Requires ?confirm=<node name>.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: confirm
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted; the node disappears from the fleet }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /api/v1/nodes/{id}/revoke:
     post:
       operationId: revokeNode

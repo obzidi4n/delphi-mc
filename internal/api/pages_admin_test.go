@@ -126,7 +126,7 @@ func newAdminHandler(t *testing.T, scopes []string) (http.Handler, *fakeIdentity
 			Users:   &capability.Users{Store: users},
 			Groups:  &capability.Groups{Store: groups},
 			Servers: &capability.Servers{Store: servers},
-			Fleet:   &capability.Fleet{Store: &fakeNodes{}},
+			Fleet:   &capability.Fleet{Store: &fakeNodes{node: store.Node{ID: "n_1", Name: "node-a"}}},
 		},
 		Now: time.Now,
 	})
@@ -227,7 +227,7 @@ func TestWebOnboardingPages(t *testing.T) {
 	req.AddCookie(loginCookie(t, h))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	for _, want := range []string{"Add a node", "Generate enrollment token"} {
+	for _, want := range []string{"Add a node", "Generate enrollment token", "data-delete-node"} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("nodes page missing %q", want)
 		}
@@ -335,7 +335,11 @@ func TestServerTopNavigationHasClones(t *testing.T) {
 			t.Fatalf("%s status = %d: %s", path, rec.Code, rec.Body.String())
 		}
 		body := rec.Body.String()
-		for _, want := range []string{">Console<", ">Files<", ">Plugins<", ">Clones<", ">purpur 1.21.11<", ">stopped<"} {
+		wants := []string{">Console<", ">Files<", ">Plugins<", ">Clones<", ">purpur 1.21.11<", ">stopped<"}
+		if path == "/servers/s_1" {
+			wants = append(wants, ">Delete<")
+		}
+		for _, want := range wants {
 			if !strings.Contains(body, want) {
 				t.Fatalf("%s missing %q", path, want)
 			}

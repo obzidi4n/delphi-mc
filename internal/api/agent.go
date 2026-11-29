@@ -126,6 +126,41 @@ func (s *server) revokeNode(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (s *server) deleteNode(w http.ResponseWriter, r *http.Request) {
+	principal, ok := s.authenticate(w, r)
+	if !ok || !s.fleet(w) {
+		return
+	}
+	node, err := s.opts.Services.Fleet.GetNode(r.Context(), principal, r.PathValue("id"))
+	switch {
+	case errors.Is(err, store.ErrNoNode):
+		writeProblem(w, http.StatusNotFound, "node_not_found", "no such node")
+		return
+	case err != nil:
+		writeCapabilityError(w, err)
+		return
+	}
+	if r.URL.Query().Get("confirm") != node.Name {
+		writeProblem(w, http.StatusBadRequest, "confirm_required",
+			"add ?confirm=<node name> to delete a node")
+		return
+	}
+	err = s.opts.Services.Fleet.DeleteNode(r.Context(), principal, node.ID)
+	switch {
+	case errors.Is(err, store.ErrNoNode):
+		writeProblem(w, http.StatusNotFound, "node_not_found", "no such node")
+		return
+	case errors.Is(err, store.ErrNodeHasServers):
+		writeProblem(w, http.StatusConflict, "node_has_servers",
+			"delete or move this node's servers before deleting the node")
+		return
+	case err != nil:
+		writeCapabilityError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *server) createToken(w http.ResponseWriter, r *http.Request) {
 	principal, ok := s.authenticate(w, r)
 	if !ok || !s.fleet(w) {

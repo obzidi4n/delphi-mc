@@ -160,7 +160,7 @@ func (d *DB) CreateServer(ctx context.Context, s Server) (Server, error) {
 			variables, files, mc_version, plugins, dev_of, dev_whitelist)
 		select $1, n.org_id, n.id, $3, $4, 1, 'unknown', 0, false, $5, $6, $7, $8, $9, $10, $11, $12,
 			$13, $14, $15, $16, $17, $18, $19, $20, $21
-		from nodes n where n.id = $2`,
+		from nodes n where n.id = $2 and n.deleted_at is null`,
 		s.ID, s.NodeID, s.Name, s.DesiredState, s.AcceptEULA, s.Image, s.JavaVersion,
 		s.MemoryMB, s.CPUCores, s.Port, s.JarURL, s.JarSHA256,
 		s.Base, s.TemplateID, s.TemplateVersion, s.Variables, s.Files, s.MCVersion, s.Plugins,

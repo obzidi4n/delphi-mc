@@ -563,6 +563,17 @@ func (c *Client) ListNodes(ctx context.Context, limit *int64, after *string) (*a
 	return &out, nil
 }
 
+// DELETE /api/v1/nodes/{id}
+//
+// Requires a bearer token configured on the Client.
+func (c *Client) DeleteNode(ctx context.Context, id string, confirm string) error {
+	reqPath := "/api" + "/v1" + "/nodes" + "/" + url.PathEscape(fmt.Sprint(id))
+	q := url.Values{}
+	q.Set("confirm", confirm)
+
+	return c.do(ctx, "DELETE", reqPath, q, nil, nil)
+}
+
 // POST /api/v1/nodes/{id}/revoke
 //
 // Requires a bearer token configured on the Client.

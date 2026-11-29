@@ -28,8 +28,10 @@ type Services struct {
 // FleetStore is node and enrollment persistence.
 type FleetStore interface {
 	ListNodes(ctx context.Context, limit int, after string) ([]store.Node, string, error)
+	NodeByID(ctx context.Context, id string) (store.Node, error)
 	CreateEnrollmentToken(ctx context.Context, orgID string, ttl time.Duration) (string, time.Time, error)
 	RevokeNode(ctx context.Context, id string) error
+	DeleteNode(ctx context.Context, id string) error
 	SetNodeDraining(ctx context.Context, id string, draining bool) error
 	PlaceNode(ctx context.Context) (store.Node, error)
 	Audit(ctx context.Context, orgID, actor, via, action, target string, diff any) error
@@ -75,6 +77,14 @@ func (f *Fleet) ListNodes(ctx context.Context, p Principal, limit int, after str
 	return f.Store.ListNodes(ctx, limit, after)
 }
 
+// GetNode returns one live node.
+func (f *Fleet) GetNode(ctx context.Context, p Principal, id string) (store.Node, error) {
+	if !p.Allows(orgScope(p, "read")) {
+		return store.Node{}, forbidden(orgScope(p, "read"))
+	}
+	return f.Store.NodeByID(ctx, id)
+}
+
 // CreateToken issues a single-use enrollment token.
 func (f *Fleet) CreateToken(ctx context.Context, p Principal, ttl time.Duration) (string, time.Time, error) {
 	if !p.Allows(orgScope(p, "admin")) {
@@ -99,6 +109,17 @@ func (f *Fleet) RevokeNode(ctx context.Context, p Principal, id string) error {
 		return err
 	}
 	return f.audit(ctx, p, "node.revoke", id, nil)
+}
+
+// DeleteNode removes an empty node from the fleet and revokes its certificate.
+func (f *Fleet) DeleteNode(ctx context.Context, p Principal, id string) error {
+	if !p.Allows(orgScope(p, "admin")) {
+		return forbidden(orgScope(p, "admin"))
+	}
+	if err := f.Store.DeleteNode(ctx, id); err != nil {
+		return err
+	}
+	return f.audit(ctx, p, "node.delete", id, nil)
 }
 
 func (f *Fleet) audit(ctx context.Context, p Principal, action, target string, diff any) error {

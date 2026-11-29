@@ -14,11 +14,12 @@ import (
 
 // Enrollment and node lookup failures.
 var (
-	ErrInvalidToken = errors.New("invalid enrollment token")
-	ErrTokenExpired = errors.New("enrollment token expired")
-	ErrTokenUsed    = errors.New("enrollment token already used")
-	ErrNoNode       = errors.New("node not found")
-	ErrNodeRevoked  = errors.New("node revoked")
+	ErrInvalidToken   = errors.New("invalid enrollment token")
+	ErrTokenExpired   = errors.New("enrollment token expired")
+	ErrTokenUsed      = errors.New("enrollment token already used")
+	ErrNoNode         = errors.New("node not found")
+	ErrNodeRevoked    = errors.New("node revoked")
+	ErrNodeHasServers = errors.New("node still has servers")
 )
 
 // Node is a registered agent, identified by the certificate it presented at
@@ -37,6 +38,7 @@ type Node struct {
 	LastSeen      *time.Time
 	CreatedAt     time.Time
 	Draining      bool
+	DeletedAt     *time.Time
 }
 
 // CreateEnrollmentToken issues a single-use token for orgID.
@@ -112,13 +114,13 @@ func (d *DB) EnrollNode(ctx context.Context, token string, node Node) (Node, err
 }
 
 const nodeColumns = `id, org_id, name, status, agent_version, fs_capability, capacity,
-	cert_serial, cert_expires_at, revoked_at, last_seen, created_at, draining`
+	cert_serial, cert_expires_at, revoked_at, last_seen, created_at, draining, deleted_at`
 
 func scanNode(row pgx.Row) (Node, error) {
 	var n Node
 	err := row.Scan(&n.ID, &n.OrgID, &n.Name, &n.Status, &n.AgentVersion, &n.FSCapability,
 		&n.Capacity, &n.CertSerial, &n.CertExpiresAt, &n.RevokedAt, &n.LastSeen, &n.CreatedAt,
-		&n.Draining)
+		&n.Draining, &n.DeletedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Node{}, ErrNoNode
 	}
@@ -127,7 +129,7 @@ func scanNode(row pgx.Row) (Node, error) {
 
 // SetNodeDraining toggles placement eligibility.
 func (d *DB) SetNodeDraining(ctx context.Context, id string, draining bool) error {
-	tag, err := d.pool.Exec(ctx, `update nodes set draining = $2 where id = $1`, id, draining)
+	tag, err := d.pool.Exec(ctx, `update nodes set draining = $2 where id = $1 and deleted_at is null`, id, draining)
 	if err != nil {
 		return fmt.Errorf("set drain: %w", err)
 	}
@@ -141,7 +143,7 @@ func (d *DB) SetNodeDraining(ctx context.Context, id string, draining bool) erro
 func (d *DB) PlaceNode(ctx context.Context) (Node, error) {
 	return scanNode(d.pool.QueryRow(ctx, `
 		select `+nodeColumns+` from nodes n
-		where n.revoked_at is null and n.status = 'healthy' and not n.draining
+		where n.revoked_at is null and n.deleted_at is null and n.status = 'healthy' and not n.draining
 		  and exists (
 		    select 1 from generate_series(25565, 25600) p
 		    where not exists (select 1 from servers s where s.node_id = n.id and s.port = p)
@@ -152,19 +154,19 @@ func (d *DB) PlaceNode(ctx context.Context) (Node, error) {
 
 // NodeBySerial finds the node that owns a certificate serial.
 func (d *DB) NodeBySerial(ctx context.Context, serial string) (Node, error) {
-	return scanNode(d.pool.QueryRow(ctx, `select `+nodeColumns+` from nodes where cert_serial = $1`, serial))
+	return scanNode(d.pool.QueryRow(ctx, `select `+nodeColumns+` from nodes where cert_serial = $1 and deleted_at is null`, serial))
 }
 
-// NodeByID finds a node by id.
+// NodeByID finds a live node by id.
 func (d *DB) NodeByID(ctx context.Context, id string) (Node, error) {
-	return scanNode(d.pool.QueryRow(ctx, `select `+nodeColumns+` from nodes where id = $1`, id))
+	return scanNode(d.pool.QueryRow(ctx, `select `+nodeColumns+` from nodes where id = $1 and deleted_at is null`, id))
 }
 
 // TouchNode records a heartbeat, marking the node healthy. A revoked node is
 // reported as revoked so the channel can be closed.
 func (d *DB) TouchNode(ctx context.Context, id string, at time.Time) error {
 	tag, err := d.pool.Exec(ctx,
-		`update nodes set last_seen = $2, status = 'healthy' where id = $1 and revoked_at is null`,
+		`update nodes set last_seen = $2, status = 'healthy' where id = $1 and revoked_at is null and deleted_at is null`,
 		id, at)
 	if err != nil {
 		return fmt.Errorf("touch node: %w", err)
@@ -182,7 +184,7 @@ func (d *DB) UpdateNodeHello(ctx context.Context, id, agentVersion, fsCapability
 		capacity = []byte(`{}`)
 	}
 	tag, err := d.pool.Exec(ctx,
-		`update nodes set agent_version = $2, fs_capability = $3, capacity = $4 where id = $1`,
+		`update nodes set agent_version = $2, fs_capability = $3, capacity = $4 where id = $1 and deleted_at is null`,
 		id, agentVersion, fsCapability, capacity)
 	if err != nil {
 		return fmt.Errorf("update node hello: %w", err)
@@ -196,7 +198,7 @@ func (d *DB) UpdateNodeHello(ctx context.Context, id, agentVersion, fsCapability
 // SetNodeStatus writes a lifecycle status (pending, healthy, unhealthy,
 // disconnected, revoked).
 func (d *DB) SetNodeStatus(ctx context.Context, id, status string) error {
-	_, err := d.pool.Exec(ctx, `update nodes set status = $2 where id = $1`, id, status)
+	_, err := d.pool.Exec(ctx, `update nodes set status = $2 where id = $1 and deleted_at is null`, id, status)
 	if err != nil {
 		return fmt.Errorf("set node status: %w", err)
 	}
@@ -215,7 +217,7 @@ func (d *DB) ListNodes(ctx context.Context, limit int, after string) ([]Node, st
 	}
 	rows, err := d.pool.Query(ctx, `
 		select `+nodeColumns+` from nodes
-		where ($1 = '' or (name, id) > ($1, $2))
+		where deleted_at is null and ($1 = '' or (name, id) > ($1, $2))
 		order by name, id limit $3`, afterName, afterID, pageQuerySize(limit))
 	if err != nil {
 		return nil, "", fmt.Errorf("list nodes: %w", err)
@@ -244,12 +246,46 @@ func (d *DB) ListNodes(ctx context.Context, limit int, after string) ([]Node, st
 // RevokeNode permanently revokes a node's certificate.
 func (d *DB) RevokeNode(ctx context.Context, id string) error {
 	tag, err := d.pool.Exec(ctx,
-		`update nodes set revoked_at = now(), status = 'revoked' where id = $1 and revoked_at is null`, id)
+		`update nodes set revoked_at = now(), status = 'revoked' where id = $1 and revoked_at is null and deleted_at is null`, id)
 	if err != nil {
 		return fmt.Errorf("revoke node: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrNoNode
+	}
+	return nil
+}
+
+// DeleteNode tombstones an empty node and revokes its certificate. It refuses
+// to delete a node that still owns live servers so a placement target cannot
+// disappear underneath a running workload.
+func (d *DB) DeleteNode(ctx context.Context, id string) error {
+	tx, err := d.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin delete node: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var exists bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from nodes where id = $1 and deleted_at is null)`, id).Scan(&exists); err != nil {
+		return fmt.Errorf("read node: %w", err)
+	}
+	if !exists {
+		return ErrNoNode
+	}
+	if err := tx.QueryRow(ctx, `select exists (select 1 from servers where node_id = $1 and deleted_at is null)`, id).Scan(&exists); err != nil {
+		return fmt.Errorf("read node servers: %w", err)
+	}
+	if exists {
+		return ErrNodeHasServers
+	}
+	if _, err := tx.Exec(ctx, `
+		update nodes set deleted_at = now(), revoked_at = now(), status = 'revoked'
+		where id = $1 and deleted_at is null`, id); err != nil {
+		return fmt.Errorf("delete node: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit delete node: %w", err)
 	}
 	return nil
 }
