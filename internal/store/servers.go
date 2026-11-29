@@ -113,7 +113,7 @@ func (d *DB) AllocatePort(ctx context.Context, nodeID string) (int, error) {
 	var port int
 	err := d.pool.QueryRow(ctx, `
 		select p from generate_series(25565, 25600) p
-		where not exists (select 1 from servers where node_id = $1 and port = p)
+		where not exists (select 1 from servers where node_id = $1 and port = p and deleted_at is null)
 		order by p limit 1`, nodeID).Scan(&port)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, ErrNoPort
@@ -169,9 +169,9 @@ func (d *DB) CreateServer(ctx context.Context, s Server) (Server, error) {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			switch pgErr.ConstraintName {
-			case "servers_node_id_port_key":
+			case "servers_node_id_port_key", "servers_node_id_port_live_key":
 				return Server{}, ErrPortInUse
-			case "servers_node_id_name_key":
+			case "servers_node_id_name_key", "servers_node_id_name_live_key":
 				return Server{}, ErrNameInUse
 			}
 		}

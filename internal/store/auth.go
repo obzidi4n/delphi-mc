@@ -442,6 +442,35 @@ func (d *DB) ListGroups(ctx context.Context, orgID string, limit int, after stri
 	return kept, encodeCursor(last.Name, last.ID), nil
 }
 
+// GetGroup returns one group scoped to the org.
+func (d *DB) GetGroup(ctx context.Context, orgID, id string) (Group, error) {
+	var g Group
+	err := d.pool.QueryRow(ctx, `
+		select id, org_id, name, description, created_at
+		from server_groups where id = $1 and org_id = $2`, id, orgID).
+		Scan(&g.ID, &g.OrgID, &g.Name, &g.Description, &g.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Group{}, ErrNoGroup
+	}
+	if err != nil {
+		return Group{}, fmt.Errorf("get group: %w", err)
+	}
+	return g, nil
+}
+
+// DeleteGroup removes a group. Its servers are not deleted; membership rows
+// disappear with the group, so those servers become ungrouped.
+func (d *DB) DeleteGroup(ctx context.Context, orgID, id string) error {
+	tag, err := d.pool.Exec(ctx, `delete from server_groups where id = $1 and org_id = $2`, id, orgID)
+	if err != nil {
+		return fmt.Errorf("delete group: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNoGroup
+	}
+	return nil
+}
+
 // AddGroupMember is idempotent and scoped to the org.
 func (d *DB) AddGroupMember(ctx context.Context, orgID, groupID, serverID string) error {
 	tag, err := d.pool.Exec(ctx, `

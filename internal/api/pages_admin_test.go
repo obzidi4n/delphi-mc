@@ -73,6 +73,26 @@ func (f *fakeGroupStore) ListGroups(context.Context, string, int, string) ([]sto
 	return f.groups, "", nil
 }
 
+func (f *fakeGroupStore) GetGroup(_ context.Context, orgID, id string) (store.Group, error) {
+	for _, g := range f.groups {
+		if g.ID == id && g.OrgID == orgID {
+			return g, nil
+		}
+	}
+	return store.Group{}, store.ErrNoGroup
+}
+
+func (f *fakeGroupStore) DeleteGroup(_ context.Context, orgID, id string) error {
+	for i, g := range f.groups {
+		if g.ID == id && g.OrgID == orgID {
+			f.groups = append(f.groups[:i], f.groups[i+1:]...)
+			delete(f.members, id)
+			return nil
+		}
+	}
+	return store.ErrNoGroup
+}
+
 func (f *fakeGroupStore) CreateGroup(_ context.Context, orgID, name, description string) (store.Group, error) {
 	g := store.Group{ID: "g_new", OrgID: orgID, Name: name, Description: description, CreatedAt: time.Now()}
 	f.groups = append(f.groups, g)
@@ -284,10 +304,37 @@ func TestGroupsPageRendersMembers(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	body := rec.Body.String()
-	for _, want := range []string{"smp", "survival", "survival-demo", "Remove", "add a server"} {
+	for _, want := range []string{"smp", "survival", "survival-demo", "Remove", "add a server", "Delete group"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("groups page missing %q:\n%s", want, body)
 		}
+	}
+}
+
+func TestDeleteGroupAPI(t *testing.T) {
+	h, _, _, groups := newAdminHandler(t, []string{"*"})
+	cookie := loginCookie(t, h)
+	request := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodDelete, path, nil)
+		req.AddCookie(cookie)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := request("/api/v1/groups/g_1"); rec.Code != http.StatusBadRequest {
+		t.Fatalf("without confirm status = %d, want 400", rec.Code)
+	}
+	if rec := request("/api/v1/groups/g_1?confirm=wrong"); rec.Code != http.StatusBadRequest {
+		t.Fatalf("wrong confirm status = %d, want 400", rec.Code)
+	}
+	if rec := request("/api/v1/groups/g_1?confirm=smp"); rec.Code != http.StatusNoContent {
+		t.Fatalf("delete status = %d, want 204: %s", rec.Code, rec.Body.String())
+	}
+	if len(groups.groups) != 0 {
+		t.Fatalf("group still exists: %+v", groups.groups)
+	}
+	if rec := request("/api/v1/groups/g_1?confirm=smp"); rec.Code != http.StatusNotFound {
+		t.Fatalf("deleted group status = %d, want 404", rec.Code)
 	}
 }
 

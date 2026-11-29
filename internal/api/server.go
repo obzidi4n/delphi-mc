@@ -184,6 +184,7 @@ func New(opts Options) (http.Handler, error) {
 
 	mux.HandleFunc("GET "+s.base+"api/v1/groups", s.listGroups)
 	mux.HandleFunc("POST "+s.base+"api/v1/groups", s.createGroup)
+	mux.HandleFunc("DELETE "+s.base+"api/v1/groups/{id}", s.deleteGroup)
 	mux.HandleFunc("GET "+s.base+"api/v1/groups/{id}/members", s.listGroupMembers)
 	mux.HandleFunc("POST "+s.base+"api/v1/groups/{id}/members", s.addGroupMember)
 	mux.HandleFunc("DELETE "+s.base+"api/v1/groups/{id}/members/{server_id}", s.removeGroupMember)

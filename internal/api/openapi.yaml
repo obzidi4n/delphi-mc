@@ -1059,6 +1059,25 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/groups/{id}:
+    delete:
+      operationId: deleteGroup
+      summary: Delete a group and leave its servers ungrouped
+      description: Requires ?confirm=<group name>.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: confirm
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted; member servers become ungrouped }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/groups/{id}/members:
     get:
       operationId: listGroupMembers

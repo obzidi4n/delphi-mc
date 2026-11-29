@@ -423,6 +423,17 @@ func (c *Client) CreateGroup(ctx context.Context, body apitypes.GroupCreateReque
 	return &out, nil
 }
 
+// DELETE /api/v1/groups/{id}
+//
+// Requires a bearer token configured on the Client.
+func (c *Client) DeleteGroup(ctx context.Context, id string, confirm string) error {
+	reqPath := "/api" + "/v1" + "/groups" + "/" + url.PathEscape(fmt.Sprint(id))
+	q := url.Values{}
+	q.Set("confirm", confirm)
+
+	return c.do(ctx, "DELETE", reqPath, q, nil, nil)
+}
+
 // GET /api/v1/groups/{id}/members
 //
 // Requires a bearer token configured on the Client.

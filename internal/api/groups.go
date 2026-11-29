@@ -55,6 +55,28 @@ func (s *server) createGroup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, toGroupDTO(group))
 }
 
+func (s *server) deleteGroup(w http.ResponseWriter, r *http.Request) {
+	principal, ok := s.authenticate(w, r)
+	if !ok || !s.groups(w) {
+		return
+	}
+	group, err := s.opts.Services.Groups.Get(r.Context(), principal, r.PathValue("id"))
+	if err != nil {
+		writeCapabilityError(w, err)
+		return
+	}
+	if r.URL.Query().Get("confirm") != group.Name {
+		writeProblem(w, http.StatusBadRequest, "confirm_required",
+			"add ?confirm=<group name> to delete a group")
+		return
+	}
+	if err := s.opts.Services.Groups.Delete(r.Context(), principal, group.ID); err != nil {
+		writeCapabilityError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *server) addGroupMember(w http.ResponseWriter, r *http.Request) {
 	principal, ok := s.authenticate(w, r)
 	if !ok || !s.groups(w) {

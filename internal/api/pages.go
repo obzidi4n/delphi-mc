@@ -54,6 +54,8 @@ var pageTemplate = topbarPage("page", `<!doctype html>
  button{padding:.45rem .9rem;border-radius:.4rem;border:1px solid #8886;background:transparent;color:inherit;cursor:pointer}
  .err{color:#c33;margin:.5rem 0}
  .ok{color:#2a8;margin:.5rem 0}
+ .danger{color:#c33;border-color:#c33}
+ .danger:hover{background:#c332}
  .warn{border:1px solid #d90;border-radius:.5rem;padding:.7rem .9rem;margin:0 0 1rem;background:#d902}
  .card{border:1px solid #8884;border-radius:.6rem;padding:1.1rem 1.25rem;max-width:26rem;margin:3rem auto}
  section{border:1px solid #8884;border-radius:.6rem;padding:1rem 1.25rem;margin:0 0 1.25rem}
@@ -124,7 +126,7 @@ var pageTemplate = topbarPage("page", `<!doctype html>
     <h2>Groups</h2>
     {{range .Groups}}{{$g := .}}
       <section>
-        <h3>{{.Group.Name}}</h3>
+        <h3>{{.Group.Name}} <button class="danger" data-delete-group data-id="{{.Group.ID}}" data-name="{{.Group.Name}}">Delete group</button></h3>
         {{if .Group.Description}}<p class="muted">{{.Group.Description}}</p>{{end}}
         {{if .Members}}<table>
           <tr><th>Server</th><th>State</th><th></th></tr>
@@ -149,7 +151,37 @@ var pageTemplate = topbarPage("page", `<!doctype html>
         <input name="description" placeholder="description">
         <button type="submit">Create</button>
       </form>
+      <p class="muted">Deleting a group does not delete its servers; they move to Ungrouped.</p>
+      <p class="err" id="group-error"></p>
     </section>
+    <script>
+    (function () {
+      'use strict';
+      var base = '{{.BasePath}}';
+      var errorEl = document.getElementById('group-error');
+      function problem(text) {
+        try { var p = JSON.parse(text); return p.detail || p.title || text; }
+        catch (e) { return text; }
+      }
+      document.addEventListener('click', async function (ev) {
+        var button = ev.target.closest('button[data-delete-group]');
+        if (!button) { return; }
+        var name = button.dataset.name;
+        var typed = window.prompt('Type "' + name + '" to delete group "' + name + '".\n\nIts servers will remain and move to Ungrouped.', '');
+        if (typed === null) { return; }
+        if (typed !== name) { errorEl.textContent = 'Group name did not match; nothing was deleted.'; return; }
+        button.disabled = true;
+        errorEl.textContent = '';
+        try {
+          var res = await fetch(base + 'api/v1/groups/' + encodeURIComponent(button.dataset.id) + '?confirm=' + encodeURIComponent(name), {
+            method: 'DELETE', credentials: 'same-origin'
+          });
+          if (!res.ok) { errorEl.textContent = problem(await res.text()); button.disabled = false; return; }
+          location.reload();
+        } catch (e) { errorEl.textContent = String(e); button.disabled = false; }
+      });
+    })();
+    </script>
 
   {{else if eq .Page "audit"}}
     <h2>Audit</h2>

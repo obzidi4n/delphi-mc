@@ -40,6 +40,8 @@ type FleetStore interface {
 // GroupsStore is group persistence.
 type GroupsStore interface {
 	CreateGroup(ctx context.Context, orgID, name, description string) (store.Group, error)
+	GetGroup(ctx context.Context, orgID, id string) (store.Group, error)
+	DeleteGroup(ctx context.Context, orgID, id string) error
 	ListGroups(ctx context.Context, orgID string, limit int, after string) ([]store.Group, string, error)
 	AddGroupMember(ctx context.Context, orgID, groupID, serverID string) error
 	RemoveGroupMember(ctx context.Context, orgID, groupID, serverID string) error
@@ -143,6 +145,29 @@ func (g *Groups) Create(ctx context.Context, p Principal, name, description stri
 		return store.Group{}, err
 	}
 	return group, nil
+}
+
+// Get returns one group.
+func (g *Groups) Get(ctx context.Context, p Principal, id string) (store.Group, error) {
+	if !p.Allows(orgScope(p, "read")) {
+		return store.Group{}, forbidden(orgScope(p, "read"))
+	}
+	return g.Store.GetGroup(ctx, p.OrgID, id)
+}
+
+// Delete removes a group and leaves its servers ungrouped.
+func (g *Groups) Delete(ctx context.Context, p Principal, id string) error {
+	if !p.Allows(orgScope(p, "admin")) {
+		return forbidden(orgScope(p, "admin"))
+	}
+	group, err := g.Store.GetGroup(ctx, p.OrgID, id)
+	if err != nil {
+		return err
+	}
+	if err := g.Store.DeleteGroup(ctx, p.OrgID, id); err != nil {
+		return err
+	}
+	return g.Store.Audit(ctx, p.OrgID, actor(p), p.Via, "group.delete", id, map[string]any{"name": group.Name})
 }
 
 // List returns groups.
