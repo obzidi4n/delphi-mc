@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -166,6 +167,154 @@ func TestE2EClonePromotionLifecycle(t *testing.T) {
 		t.Fatalf("promoted setting missing from production: %s", props.Content)
 	}
 	t.Logf("production restarted with %d plugin(s), motd=%s", len(source.Plugins), marker)
+}
+
+func TestE2ECloneCustomPortInheritedPluginAndReclone(t *testing.T) {
+	base := os.Getenv("DELPHI_E2E_BASE")
+	token := os.Getenv("DELPHI_E2E_TOKEN")
+	if base == "" || token == "" {
+		t.Skip("set DELPHI_E2E_BASE and DELPHI_E2E_TOKEN to run live e2e tests")
+	}
+	template := envOr("DELPHI_E2E_TEMPLATE", "builtin-dev")
+	owner := envOr("DELPHI_E2E_OWNER", "obzidi4n")
+	hc := &http.Client{Timeout: 2 * time.Minute}
+	if os.Getenv("DELPHI_E2E_INSECURE") == "1" {
+		hc.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+	}
+	client := apiclient.New(base, hc, token)
+	ctx, cancel := context.WithTimeout(context.Background(), 16*time.Minute)
+	defer cancel()
+	stamp := time.Now().UnixNano()
+	sourceName := fmt.Sprintf("e2e-variants-%d", stamp)
+	customPort := freeTCPPort(t)
+	t.Logf("using custom port %d", customPort)
+
+	var sourceID, sourceNameForDelete string
+	var cloneIDs []string
+	cloneNames := map[string]string{}
+	restore := stopRunningServers(ctx, t, client)
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cleanupCancel()
+		for i := len(cloneIDs) - 1; i >= 0; i-- {
+			stopAndDelete(cleanupCtx, t, client, cloneIDs[i], cloneNames[cloneIDs[i]])
+		}
+		stopAndDelete(cleanupCtx, t, client, sourceID, sourceNameForDelete)
+		for _, id := range restore {
+			started, err := client.PowerServer(cleanupCtx, id, apitypes.PowerRequest{Action: "start"})
+			if err != nil {
+				t.Logf("cleanup start %s: %v", id, err)
+				continue
+			}
+			waitRunningQuiet(cleanupCtx, t, client, id, started.DesiredRevision, 2*time.Minute)
+		}
+	})
+
+	created, err := client.CreateServer(ctx, apitypes.ServerCreateRequest{
+		Name: sourceName, NodeID: "auto", AcceptEULA: true,
+		MemoryMB: 1024, CPUCores: floatPtr(1),
+		DesiredState: strPtr("stopped"), Template: &template,
+		Overrides: map[string]string{"memory_mb": "1024", "cpu_cores": "1"},
+	})
+	if err != nil {
+		t.Fatalf("create source: %v", err)
+	}
+	sourceID, sourceNameForDelete = created.ID, created.Name
+	started, err := client.PowerServer(ctx, sourceID, apitypes.PowerRequest{Action: "start"})
+	if err != nil {
+		t.Fatalf("start source: %v", err)
+	}
+	waitAppliedRunning(ctx, t, client, sourceID, started.DesiredRevision, 6*time.Minute)
+	waitBooted(ctx, t, client, sourceID, 6*time.Minute)
+
+	if _, err := client.InstallServerPlugin(ctx, sourceID, apitypes.PluginInstallRequest{
+		Provider: "modrinth", Project: "luckperms",
+	}); err != nil {
+		t.Fatalf("install source plugin: %v", err)
+	}
+
+	fresh := false
+	clone, err := client.CreateDevServer(ctx, sourceID, apitypes.DevCreateRequest{
+		OwnerUsername: owner, FreshWorld: &fresh, Port: &customPort,
+	})
+	if err != nil {
+		t.Fatalf("custom-port clone: %v", err)
+	}
+	cloneIDs = append(cloneIDs, clone.ID)
+	cloneNames[clone.ID] = clone.Name
+	if clone.Port != customPort {
+		t.Fatalf("clone port = %d, want %d", clone.Port, customPort)
+	}
+	waitRunning(ctx, t, client, clone.ID, 6*time.Minute)
+	waitBooted(ctx, t, client, clone.ID, 6*time.Minute)
+	if !hasPlugin(clone.Plugins, "luckperms") {
+		t.Fatalf("clone did not inherit source plugin: %+v", clone.Plugins)
+	}
+	t.Logf("custom-port clone %s inherited plugin on port %d", clone.Name, clone.Port)
+
+	// Delete the clone and verify it disappears from the source's active list.
+	if _, err := client.DeleteServer(ctx, clone.ID, clone.Name); err != nil {
+		t.Fatalf("delete clone: %v", err)
+	}
+	for i, id := range cloneIDs {
+		if id == clone.ID {
+			cloneIDs = append(cloneIDs[:i], cloneIDs[i+1:]...)
+			delete(cloneNames, id)
+			break
+		}
+	}
+	waitNoClones(ctx, t, client, sourceID, 2*time.Minute)
+
+	secondFresh := true
+	secondPort := freeTCPPort(t)
+	second, err := client.CreateDevServer(ctx, sourceID, apitypes.DevCreateRequest{
+		OwnerUsername: owner, FreshWorld: &secondFresh, Port: &secondPort,
+	})
+	if err != nil {
+		t.Fatalf("second clone: %v", err)
+	}
+	cloneIDs = append(cloneIDs, second.ID)
+	cloneNames[second.ID] = second.Name
+	if second.Port != secondPort {
+		t.Fatalf("second clone port = %d, want %d", second.Port, secondPort)
+	}
+	if second.Name == clone.Name {
+		t.Fatalf("reclone reused deleted clone name %q", second.Name)
+	}
+	waitRunning(ctx, t, client, second.ID, 6*time.Minute)
+	waitBooted(ctx, t, client, second.ID, 6*time.Minute)
+	if !hasPlugin(second.Plugins, "luckperms") {
+		t.Fatalf("reclone did not inherit source plugin: %+v", second.Plugins)
+	}
+	t.Logf("reclone %s on reused custom port %d", second.Name, second.Port)
+}
+
+func freeTCPPort(t *testing.T) int {
+	t.Helper()
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("find free port: %v", err)
+	}
+	defer listener.Close()
+	return listener.Addr().(*net.TCPAddr).Port
+}
+
+func waitNoClones(ctx context.Context, t *testing.T, client *apiclient.Client, sourceID string, timeout time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(timeout)
+	for {
+		list, err := client.ListDevServers(ctx, sourceID)
+		if err != nil {
+			t.Fatalf("list clones: %v", err)
+		}
+		if len(list.Items) == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("clone deletion did not settle: %+v", list.Items)
+		}
+		time.Sleep(time.Second)
+	}
 }
 
 func stopRunningServers(ctx context.Context, t *testing.T, client *apiclient.Client) []string {
