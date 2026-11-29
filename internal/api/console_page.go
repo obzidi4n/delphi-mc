@@ -14,6 +14,7 @@ type consolePage struct {
 	MCVersion string
 	State     string
 	DevOf     string
+	LastError string
 }
 
 func (s *server) renderConsole(w http.ResponseWriter, r *http.Request) {
@@ -37,6 +38,7 @@ func (s *server) renderConsole(w http.ResponseWriter, r *http.Request) {
 	data := consolePage{
 		BasePath: s.base, Email: user.Email, ID: srv.ID, Name: srv.Name,
 		Base: srv.Base, MCVersion: srv.MCVersion, State: srv.SummaryState, DevOf: srv.DevOf,
+		LastError: srv.LastError,
 	}
 	if data.State == "" {
 		data.State = srv.ObservedState
@@ -122,6 +124,7 @@ var consoleTemplate = topbarPage("console", `<!doctype html>
  .b{font-weight:600}
  .count{color:#8b949e;font-size:.8rem;min-width:4rem}
  footer{color:#6e7681;font-size:.75rem;padding:.25rem .9rem;border-top:1px solid #21262d;background:#010409}
+ .error-banner{padding:.45rem .9rem;border-bottom:1px solid #8b2c2c;background:#3d1114;color:#ff7b72;white-space:pre-wrap;font-size:.82rem}
 </style></head><body data-id="{{.ID}}" data-base="{{.BasePath}}" data-name="{{.Name}}" data-basekind="{{.Base}}">
 <header>
   <a class="brand" href="{{.BasePath}}">DelphiMC</a>
@@ -142,6 +145,7 @@ var consoleTemplate = topbarPage("console", `<!doctype html>
   <button class="danger" id="delete-server" title="Delete this server">Delete</button>
   <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>
 </header>
+{{if .LastError}}<div class="error-banner" id="server-error">{{.LastError}}</div>{{else}}<div class="error-banner" id="server-error" hidden></div>{{end}}
 <div class="wrap">
  <div class="mainrow">
   <div class="termcol">
@@ -186,6 +190,7 @@ var consoleTemplate = topbarPage("console", `<!doctype html>
   var term = document.getElementById('term');
   var statusEl = document.getElementById('status');
   var stateEl = document.getElementById('server-state');
+  var errorEl = document.getElementById('server-error');
   var tpsEl = document.getElementById('tps');
   var playerCountEl = document.getElementById('playercount');
   var playersEl = document.getElementById('players');
@@ -478,6 +483,9 @@ var consoleTemplate = topbarPage("console", `<!doctype html>
         state = srv.summary_state || srv.observed_state || 'unknown';
         stateEl.textContent = state;
         stateEl.className = 'pill ' + (state === 'running' ? 'live' : 'off');
+        var detail = srv.last_error || '';
+        errorEl.textContent = detail;
+        errorEl.hidden = !detail;
       })
       .catch(function () {});
   }

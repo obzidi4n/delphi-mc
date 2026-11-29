@@ -136,7 +136,7 @@ func newAdminHandler(t *testing.T, scopes []string) (http.Handler, *fakeIdentity
 	}
 	servers := &fakeServerStore{servers: []store.Server{{
 		ID: "s_1", OrgID: "default", Name: "survival-demo", ObservedState: "stopped",
-		Base: "purpur", MCVersion: "1.21.11",
+		Base: "purpur", MCVersion: "1.21.11", LastError: "podman unavailable",
 	}}}
 	h, err := api.New(api.Options{
 		BasePath: "/",
@@ -384,7 +384,7 @@ func TestServerTopNavigationHasClones(t *testing.T) {
 		body := rec.Body.String()
 		wants := []string{">Console<", ">Files<", ">Plugins<", ">Clones<", ">purpur 1.21.11<", ">stopped<"}
 		if path == "/servers/s_1" {
-			wants = append(wants, ">Delete<")
+			wants = append(wants, ">Delete<", "podman unavailable")
 		}
 		for _, want := range wants {
 			if !strings.Contains(body, want) {
