@@ -86,7 +86,7 @@ func HandleDevClone(ctx context.Context, sup *Supervisor, bridge *Bridge, req wi
 			_ = os.RemoveAll(filepath.Join(targetDir, name))
 		}
 	}
-	if err := rewriteDevProperties(targetDir, req.Port, req.FreshWorld); err != nil {
+	if err := rewriteDevProperties(targetDir, req.Port); err != nil {
 		_ = os.RemoveAll(targetDir)
 		res.Error = err.Error()
 		return res
@@ -172,7 +172,7 @@ func freshWorldDirs(dir string) []string {
 	return out
 }
 
-func rewriteDevProperties(dir string, port int, freshWorld bool) error {
+func rewriteDevProperties(dir string, port int) error {
 	path := filepath.Join(dir, "server.properties")
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -184,11 +184,6 @@ func rewriteDevProperties(dir string, port int, freshWorld bool) error {
 		"server-port":       fmt.Sprintf("%d", port),
 		"white-list":        "true",
 		"enforce-whitelist": "true",
-	}
-	if freshWorld {
-		values["level-type"] = "flat"
-		values["generator-settings"] = "{}"
-		values["generate-structures"] = "false"
 	}
 	lines := make([]string, 0)
 	seen := map[string]bool{}

@@ -114,9 +114,10 @@ calls `POST /api/v1/servers/{id}/dev` with
 `{owner_username, fresh_world?, port?}`. The port is optional; blank/zero
 allocates the lowest free port on the node. A fixed port is useful when external
 whitelisting needs a stable endpoint. A fresh-world clone omits the copied world
-directories and generates a flat, structure-free world instead. Clones persist
-until explicitly deleted; there is no automatic expiry or cleanup loop. Clones
-are unavailable for Velocity proxies.
+directories and lets the server generate a new map using its existing
+`server.properties`; the clone process does not change world-generation
+settings. Clones persist until explicitly deleted; there is no automatic expiry
+or cleanup loop. Clones are unavailable for Velocity proxies.
 
 A clone's Clones page shows its source, tester, creation time, and the **Changes
 to production** panel. `GET /servers/{id}/promotion` compares its plugin set and

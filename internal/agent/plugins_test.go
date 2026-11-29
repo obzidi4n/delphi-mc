@@ -148,14 +148,14 @@ func TestHandleDevCloneCopiesAndRewritesSettings(t *testing.T) {
 	}
 }
 
-func TestFreshWorldCloneUsesFlatWorldAndRemovesConfiguredWorld(t *testing.T) {
+func TestFreshWorldCloneRemovesMapAndPreservesGenerationProperties(t *testing.T) {
 	dir := t.TempDir()
 	sup := &Supervisor{DataDir: dir, Runtime: newFakeRuntime(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	source := filepath.Join(dir, "servers", "s_prod")
 	if err := os.MkdirAll(source, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "server.properties"), []byte("server-port=25565\nlevel-name=survival\nmotd=Production\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "server.properties"), []byte("server-port=25565\nlevel-name=survival\nlevel-type=minecraft\\:normal\ngenerate-structures=true\nmotd=Production\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"world", "survival", "survival_nether", "survival_the_end"} {
@@ -184,9 +184,14 @@ func TestFreshWorldCloneUsesFlatWorldAndRemovesConfiguredWorld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"level-type=flat", "generator-settings={}", "generate-structures=false", "level-name=survival"} {
+	for _, want := range []string{"level-name=survival", "level-type=minecraft\\:normal", "generate-structures=true", "server-port=25999", "white-list=true"} {
 		if !strings.Contains(string(props), want) {
 			t.Fatalf("fresh-world properties missing %q: %s", want, props)
+		}
+	}
+	for _, unwanted := range []string{"level-type=flat", "generator-settings", "generate-structures=false"} {
+		if strings.Contains(string(props), unwanted) {
+			t.Fatalf("fresh-world clone changed generation property %q: %s", unwanted, props)
 		}
 	}
 }

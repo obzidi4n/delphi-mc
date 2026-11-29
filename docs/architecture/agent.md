@@ -182,10 +182,10 @@ The panel sends the node's full desired server set; the agent converges it
 
 - The current implementation clones the server directory through a local tar archive on the
   agent, preserving plugins, configs, and the world while excluding logs/caches/backups. A
-  fresh-world clone removes the configured world directories and rewrites the clone to
-  `level-type=flat`, `generator-settings={}`, and `generate-structures=false`, so it does not
-  load or generate a large map. The reflink/ZFS acceleration and hot-swap jar watching from
-  the original M17 design remain future work.
+  fresh-world clone removes the configured world directories and lets the server generate a
+  new map using the existing `server.properties`; the clone process does not change
+  world-generation settings. The reflink/ZFS acceleration and hot-swap jar watching from the
+  original M17 design remain future work.
 - The clone gets a scratch port, `white-list=true`, `enforce-whitelist=true`, and a
   `whitelist.json` containing only the owner. It never joins a network or the proxy and never
   receives the production server's port.
