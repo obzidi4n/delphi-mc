@@ -146,6 +146,7 @@ func session(ctx context.Context, client *http.Client, endpoint string, opts Con
 		reported: make(map[string]string),
 		log:      log,
 	}
+	go reconciler.retryLoop(sctx, 10*time.Second)
 
 	readErr := make(chan error, 1)
 	go func() {
@@ -317,6 +318,78 @@ func (r *reconciler) report(ctx context.Context) {
 	for _, spec := range specs {
 		state, detail := r.observe(ctx, spec)
 
+		r.mu.Lock()
+		changed := r.reported[spec.ID] != state
+		if changed {
+			r.reported[spec.ID] = state
+		}
+		r.mu.Unlock()
+		if !changed {
+			continue
+		}
+		if err := r.send(ctx, wire.ServerStateFrame{
+			Type:     wire.TypeServerState,
+			ServerID: spec.ID,
+			State:    state,
+			Revision: spec.Revision,
+			Detail:   detail,
+		}); err != nil {
+			return
+		}
+	}
+}
+
+// retryLoop periodically re-applies desired-running servers that are in an
+// error state. This recovers from transient runtime outages, such as a stopped
+// Podman machine, without requiring an agent restart.
+func (r *reconciler) retryLoop(ctx context.Context, interval time.Duration) {
+	if interval <= 0 {
+		return
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			r.retryErrors(ctx)
+		}
+	}
+}
+
+func (r *reconciler) retryErrors(ctx context.Context) {
+	r.mu.Lock()
+	if r.busy || r.pending != nil {
+		r.mu.Unlock()
+		return
+	}
+	specs := append([]wire.ServerSpec(nil), r.last...)
+	r.mu.Unlock()
+
+	for _, spec := range specs {
+		if spec.Deleted || spec.DesiredState != "running" {
+			continue
+		}
+		r.mu.Lock()
+		reportedError := r.reported[spec.ID] == "error"
+		r.mu.Unlock()
+		if !reportedError {
+			continue
+		}
+		r.mu.Lock()
+		current := false
+		for _, latest := range r.last {
+			if latest.ID == spec.ID && latest.Revision == spec.Revision {
+				current = true
+				break
+			}
+		}
+		r.mu.Unlock()
+		if !current {
+			continue
+		}
+		state, detail := r.apply(ctx, spec)
 		r.mu.Lock()
 		changed := r.reported[spec.ID] != state
 		if changed {
