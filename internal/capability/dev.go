@@ -448,9 +448,26 @@ func promoteProperties(dev, production string) string {
 	for _, key := range protected {
 		if value, ok := propertyValue(production, key); ok {
 			out = setProperty(out, key, value)
+		} else {
+			out = removeProperty(out, key)
 		}
 	}
 	return out
+}
+
+func removeProperty(content, key string) string {
+	lines := strings.Split(content, "\n")
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" && !strings.HasPrefix(trimmed, "#") {
+			if k, _, ok := strings.Cut(trimmed, "="); ok && strings.TrimSpace(k) == key {
+				continue
+			}
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
 }
 
 func propertyValue(content, key string) (string, bool) {
@@ -490,10 +507,15 @@ func setProperty(content, key, value string) string {
 	return strings.Join(lines, "\n")
 }
 
-// normalizePropertiesTimestamp removes the generated second-line timestamp
-// that Minecraft rewrites on every save. It is not a user configuration change.
+// normalizePropertiesTimestamp strips generated timestamps and blank lines
+// before comparing server.properties. Neither is a user configuration change.
 func normalizePropertiesTimestamp(content string) string {
-	lines := strings.Split(content, "\n")
+	lines := make([]string, 0, strings.Count(content, "\n")+1)
+	for _, line := range strings.Split(content, "\n") {
+		if strings.TrimSpace(line) != "" {
+			lines = append(lines, line)
+		}
+	}
 	if len(lines) >= 2 &&
 		strings.HasPrefix(strings.TrimSpace(lines[0]), "#Minecraft server properties") &&
 		strings.HasPrefix(strings.TrimSpace(lines[1]), "#") {

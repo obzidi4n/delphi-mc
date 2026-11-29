@@ -206,6 +206,9 @@ func rewriteDevProperties(dir string, port int) error {
 			lines = append(lines, line)
 		}
 	}
+	if len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
 	for key, value := range values {
 		if !seen[key] {
 			lines = append(lines, key+"="+value)

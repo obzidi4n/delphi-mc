@@ -73,6 +73,22 @@ func TestPromotionPropertiesPreserveProductionBindings(t *testing.T) {
 	}
 }
 
+func TestPromotionDropsProtectedKeysAbsentFromProduction(t *testing.T) {
+	dev := "server-port=25567\nwhite-list=true\nenforce-whitelist=true\nmotd=Dev\n"
+	prod := "server-port=25565\nmotd=Prod\n"
+	got := promoteProperties(dev, prod)
+	for _, unwanted := range []string{"white-list", "enforce-whitelist", "25567"} {
+		if strings.Contains(got, unwanted) {
+			t.Fatalf("protected key %q leaked from clone:\n%s", unwanted, got)
+		}
+	}
+	for _, want := range []string{"server-port=25565", "motd=Dev"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("promoted properties missing %q:\n%s", want, got)
+		}
+	}
+}
+
 func TestPromotionIgnoresGeneratedPropertiesTimestamp(t *testing.T) {
 	dev := "#Minecraft server properties\n#Sun Nov 29 00:56:25 UTC 2026\nserver-port=25567\nwhite-list=true\nmotd=Dev\n"
 	prod := "#Minecraft server properties\n#Sat Nov 28 23:00:00 UTC 2026\nserver-port=25565\nwhite-list=false\nmotd=Prod\n"
