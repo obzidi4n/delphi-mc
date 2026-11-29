@@ -6,13 +6,14 @@ import (
 )
 
 type consolePage struct {
-	BasePath string
-	Email    string
-	ID       string
-	Name     string
-	Base     string
-	State    string
-	DevOf    string
+	BasePath  string
+	Email     string
+	ID        string
+	Name      string
+	Base      string
+	MCVersion string
+	State     string
+	DevOf     string
 }
 
 func (s *server) renderConsole(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +36,7 @@ func (s *server) renderConsole(w http.ResponseWriter, r *http.Request) {
 	}
 	data := consolePage{
 		BasePath: s.base, Email: user.Email, ID: srv.ID, Name: srv.Name,
-		Base: srv.Base, State: srv.SummaryState, DevOf: srv.DevOf,
+		Base: srv.Base, MCVersion: srv.MCVersion, State: srv.SummaryState, DevOf: srv.DevOf,
 	}
 	if data.State == "" {
 		data.State = srv.ObservedState
@@ -129,10 +130,7 @@ var consoleTemplate = topbarPage("console", `<!doctype html>
     <a href="{{.BasePath}}servers/{{.ID}}/plugins">Plugins</a>
     {{if ne .Base "velocity"}}<a href="{{.BasePath}}servers/{{.ID}}/clones">Clones</a>{{end}}
   </nav>
-  <span class="pill off" id="status">connecting</span>
-  <span class="pill" id="state">{{.State}}</span>
-  <span class="pill">{{.Base}}</span>
-  {{if .DevOf}}<span class="pill clone">clone</span>{{end}}
+  {{template "serverChips" .}}
   <span class="metrics" id="metrics">cpu – · mem –</span>
   <span class="spacer"></span>
   <button data-power="start">Start</button>
@@ -147,6 +145,7 @@ var consoleTemplate = topbarPage("console", `<!doctype html>
   <div class="toolbar">
     <input id="search" type="search" placeholder="Search console (Ctrl+F)">
     <span class="count" id="count"></span>
+    <span class="pill off" id="status" title="Console connection">connecting</span>
     <button id="pause" title="Pause rendering (keeps buffering)">Pause</button>
     <label class="check"><input type="checkbox" id="follow" checked> Follow</label>
     <span class="spacer"></span>
@@ -183,7 +182,7 @@ var consoleTemplate = topbarPage("console", `<!doctype html>
   var base = body.dataset.base || '/';
   var term = document.getElementById('term');
   var statusEl = document.getElementById('status');
-  var stateEl = document.getElementById('state');
+  var stateEl = document.getElementById('server-state');
   var tpsEl = document.getElementById('tps');
   var playerCountEl = document.getElementById('playercount');
   var playersEl = document.getElementById('players');

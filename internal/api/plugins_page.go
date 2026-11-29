@@ -114,10 +114,7 @@ var pluginsTemplate = topbarPage("plugins", `<!doctype html>
     <a href="{{.BasePath}}servers/{{.ID}}/plugins" class="on">Plugins</a>
     {{if ne .Base "velocity"}}<a href="{{.BasePath}}servers/{{.ID}}/clones">Clones</a>{{end}}
   </nav>
-  <span class="pill">{{.Base}}</span>
-  <span class="pill">{{.State}}</span>
-  {{if .DevOf}}<span class="pill clone">clone</span>{{end}}
-  <span class="meta">Minecraft {{.MCVersion}}</span>
+  {{template "serverChips" .}}
   <span class="spacer"></span>
   <span class="meta">{{.Email}}</span>
   <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>

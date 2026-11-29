@@ -116,6 +116,7 @@ func newAdminHandler(t *testing.T, scopes []string) (http.Handler, *fakeIdentity
 	}
 	servers := &fakeServerStore{servers: []store.Server{{
 		ID: "s_1", OrgID: "default", Name: "survival-demo", ObservedState: "stopped",
+		Base: "purpur", MCVersion: "1.21.11",
 	}}}
 	h, err := api.New(api.Options{
 		BasePath: "/",
@@ -334,7 +335,7 @@ func TestServerTopNavigationHasClones(t *testing.T) {
 			t.Fatalf("%s status = %d: %s", path, rec.Code, rec.Body.String())
 		}
 		body := rec.Body.String()
-		for _, want := range []string{">Console<", ">Files<", ">Plugins<", ">Clones<"} {
+		for _, want := range []string{">Console<", ">Files<", ">Plugins<", ">Clones<", ">purpur 1.21.11<", ">stopped<"} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("%s missing %q", path, want)
 			}

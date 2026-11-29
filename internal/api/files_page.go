@@ -14,7 +14,8 @@ type filesPage struct {
 	ID             string
 	Name           string
 	Base           string
-	Version        string
+	MCVersion      string
+	State          string
 	DevOf          string
 	PropertiesJSON template.JS
 }
@@ -40,9 +41,14 @@ func (s *server) renderFiles(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	state := srv.SummaryState
+	if state == "" {
+		state = srv.ObservedState
+	}
 	_ = filesTemplate.Execute(w, filesPage{
 		BasePath: s.base, Email: user.Email, ID: srv.ID, Name: srv.Name,
-		Base: srv.Base, Version: srv.MCVersion, DevOf: srv.DevOf, PropertiesJSON: template.JS(properties),
+		Base: srv.Base, MCVersion: srv.MCVersion, State: state,
+		DevOf: srv.DevOf, PropertiesJSON: template.JS(properties),
 	})
 }
 
@@ -117,7 +123,7 @@ var filesTemplate = topbarPage("files", `<!doctype html>
  .nbtval{color:#a5d6ff;margin-left:.4rem;white-space:pre-wrap}
  .nbtlen{color:#6e7681;font-size:.75rem;margin-left:.35rem}
  .nbtDownload{display:none;color:#79c0ff;text-decoration:none;padding:.3rem .65rem;border:1px solid #30363d;border-radius:.35rem}
-</style></head><body data-id="{{.ID}}" data-base="{{.BasePath}}" data-version="{{.Version}}">
+</style></head><body data-id="{{.ID}}" data-base="{{.BasePath}}" data-version="{{.MCVersion}}">
 <header>
   <a class="brand" href="{{.BasePath}}">DelphiMC</a>
   <nav class="servernav">
@@ -127,7 +133,7 @@ var filesTemplate = topbarPage("files", `<!doctype html>
     <a href="{{.BasePath}}servers/{{.ID}}/plugins">Plugins</a>
     {{if ne .Base "velocity"}}<a href="{{.BasePath}}servers/{{.ID}}/clones">Clones</a>{{end}}
   </nav>
-  {{if .DevOf}}<span class="pill clone">clone</span>{{end}}
+  {{template "serverChips" .}}
   <span class="spacer"></span>
   <span class="status">{{.Email}}</span>
   <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>

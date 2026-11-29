@@ -20,6 +20,7 @@ type clonesPage struct {
 	ID             string
 	Name           string
 	Base           string
+	MCVersion      string
 	State          string
 	DevOf          string
 	SourceName     string
@@ -53,7 +54,7 @@ func (s *server) renderClonesPage(w http.ResponseWriter, r *http.Request) {
 	}
 	data := clonesPage{
 		BasePath: s.base, Email: user.Email, ID: srv.ID, Name: srv.Name,
-		Base: srv.Base, State: srv.SummaryState, DevOf: srv.DevOf,
+		Base: srv.Base, MCVersion: srv.MCVersion, State: srv.SummaryState, DevOf: srv.DevOf,
 		Port: srv.Port, PendingPlugins: srv.PendingPlugins, PendingFiles: srv.PendingFiles,
 		Proxy: srv.Base == "velocity",
 	}
@@ -157,9 +158,7 @@ var clonesTemplate = topbarPage("clones", `<!doctype html>
     <a href="{{.BasePath}}servers/{{.ID}}/plugins">Plugins</a>
     {{if not .Proxy}}<a href="{{.BasePath}}servers/{{.ID}}/clones" class="on">Clones</a>{{end}}
   </nav>
-  <span class="pill">{{.Base}}</span>
-  <span class="pill">{{.State}}</span>
-  {{if .DevOf}}<span class="pill clone">clone</span>{{end}}
+  {{template "serverChips" .}}
   <span class="spacer"></span>
   <span class="meta">{{.Email}}</span>
   <form method="post" action="{{.BasePath}}logout"><button type="submit">Sign out</button></form>
