@@ -377,8 +377,12 @@ func (d *Dev) promotionFiles(ctx context.Context, dev, target store.Server) ([]P
 			continue
 		}
 		production, productionSHA, _, prodErr := d.Files.Read(ctx, target, p)
+		productionForDiff := production
 		if p == "server.properties" {
 			devContent = promoteProperties(devContent, production)
+			devContent = normalizePropertiesTimestamp(devContent)
+			productionForDiff = normalizePropertiesTimestamp(production)
+			productionSHA = contentSHA(productionForDiff)
 			size = int64(len(devContent))
 		}
 		devSHA := contentSHA(devContent)
@@ -392,7 +396,7 @@ func (d *Dev) promotionFiles(ctx context.Context, dev, target store.Server) ([]P
 		}
 		out = append(out, PromotionFileChange{
 			Path: p, Status: status, ProductionSHA: productionSHA, DevSHA: devSHA, Size: size,
-			Diff: promotionDiff(p, production, devContent),
+			Diff: promotionDiff(p, productionForDiff, devContent),
 		})
 	}
 	return out, nil
@@ -482,6 +486,18 @@ func setProperty(content, key, value string) string {
 			lines = lines[:len(lines)-1]
 		}
 		lines = append(lines, key+"="+value)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// normalizePropertiesTimestamp removes the generated second-line timestamp
+// that Minecraft rewrites on every save. It is not a user configuration change.
+func normalizePropertiesTimestamp(content string) string {
+	lines := strings.Split(content, "\n")
+	if len(lines) >= 2 &&
+		strings.HasPrefix(strings.TrimSpace(lines[0]), "#Minecraft server properties") &&
+		strings.HasPrefix(strings.TrimSpace(lines[1]), "#") {
+		lines[1] = "#Minecraft server properties timestamp"
 	}
 	return strings.Join(lines, "\n")
 }

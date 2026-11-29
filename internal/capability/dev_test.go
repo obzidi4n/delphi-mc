@@ -73,6 +73,20 @@ func TestPromotionPropertiesPreserveProductionBindings(t *testing.T) {
 	}
 }
 
+func TestPromotionIgnoresGeneratedPropertiesTimestamp(t *testing.T) {
+	dev := "#Minecraft server properties\n#Sun Nov 29 00:56:25 UTC 2026\nserver-port=25567\nwhite-list=true\nmotd=Dev\n"
+	prod := "#Minecraft server properties\n#Sat Nov 28 23:00:00 UTC 2026\nserver-port=25565\nwhite-list=false\nmotd=Prod\n"
+	got := normalizePropertiesTimestamp(promoteProperties(dev, prod))
+	if !strings.Contains(got, "#Minecraft server properties timestamp") || strings.Contains(got, "Sun Nov 29") {
+		t.Fatalf("timestamp was not normalized:\n%s", got)
+	}
+	left := normalizePropertiesTimestamp("#Minecraft server properties\n#Sun Nov 29 00:56:25 UTC 2026\nmotd=same\n")
+	right := normalizePropertiesTimestamp("#Minecraft server properties\n#Sat Nov 28 23:00:00 UTC 2026\nmotd=same\n")
+	if left != right {
+		t.Fatalf("timestamp-only difference survived normalization:\n%q\n%q", left, right)
+	}
+}
+
 func TestPluginDiffReportsAddedRemovedChanged(t *testing.T) {
 	dev := []store.ServerPlugin{
 		{Project: "same", Provider: "modrinth", Version: "1.0", SHA256: "a"},
