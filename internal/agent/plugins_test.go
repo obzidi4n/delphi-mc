@@ -148,6 +148,49 @@ func TestHandleDevCloneCopiesAndRewritesSettings(t *testing.T) {
 	}
 }
 
+func TestFreshWorldCloneUsesFlatWorldAndRemovesConfiguredWorld(t *testing.T) {
+	dir := t.TempDir()
+	sup := &Supervisor{DataDir: dir, Runtime: newFakeRuntime(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	source := filepath.Join(dir, "servers", "s_prod")
+	if err := os.MkdirAll(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "server.properties"), []byte("server-port=25565\nlevel-name=survival\nmotd=Production\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"world", "survival", "survival_nether", "survival_the_end"} {
+		if err := os.MkdirAll(filepath.Join(source, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(source, name, "level.dat"), []byte("large"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res := HandleDevClone(context.Background(), sup, nil, wire.DevCloneRequest{
+		RequestID: "req_fresh", SourceServerID: "s_prod", TargetServerID: "s_dev",
+		Port: 25999, FreshWorld: true,
+		Whitelist: []wire.WhitelistEntry{{Name: "owner", UUID: "11111111-1111-1111-1111-111111111111"}},
+	})
+	if !res.OK {
+		t.Fatal(res.Error)
+	}
+	target := filepath.Join(dir, "servers", "s_dev")
+	for _, name := range []string{"world", "survival", "survival_nether", "survival_the_end"} {
+		if _, err := os.Stat(filepath.Join(target, name)); !os.IsNotExist(err) {
+			t.Fatalf("%s was copied into a fresh clone", name)
+		}
+	}
+	props, err := os.ReadFile(filepath.Join(target, "server.properties"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"level-type=flat", "generator-settings={}", "generate-structures=false", "level-name=survival"} {
+		if !strings.Contains(string(props), want) {
+			t.Fatalf("fresh-world properties missing %q: %s", want, props)
+		}
+	}
+}
+
 func TestEnsurePluginsTogglesDisabledAndRemovesConfigs(t *testing.T) {
 	body := "plugin-toggle"
 	sum := sha256.Sum256([]byte(body))

@@ -224,10 +224,10 @@ var clonesTemplate = topbarPage("clones", `<!doctype html>
   <div class="row">
    <input id="clone-owner" style="flex:1;min-width:12rem" placeholder="Your Minecraft username" maxlength="32">
    <input id="clone-port" type="number" min="1024" max="65535" placeholder="Port (auto)" aria-label="Clone port (optional)" style="width:9rem">
-   <label class="check"><input id="clone-fresh" type="checkbox"> fresh world</label>
+   <label class="check"><input id="clone-fresh" type="checkbox"> minimal fresh world</label>
    <button id="clone-create" class="primary" type="button">Create Clone</button>
   </div>
-  <p class="hint">Leave the port blank to allocate one automatically, or set a fixed port if you need to whitelist it externally. The clone starts automatically with a whitelist containing only this Minecraft user and has no proxy network. Delete it when you are finished.</p>
+  <p class="hint">Leave the port blank to allocate one automatically, or set a fixed port if you need to whitelist it externally. A fresh world is generated flat and structure-free instead of copying the current map. The clone starts automatically with a whitelist containing only this Minecraft user and has no proxy network. Delete it when you are finished.</p>
   <div id="clone-status"></div>
  </section>
  {{end}}

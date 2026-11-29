@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"delphi.dev/delphi/internal/serverprops"
 	"delphi.dev/delphi/internal/wire"
 )
 
@@ -81,11 +82,11 @@ func HandleDevClone(ctx context.Context, sup *Supervisor, bridge *Bridge, req wi
 		_ = os.RemoveAll(filepath.Join(targetDir, filepath.FromSlash(name)))
 	}
 	if req.FreshWorld {
-		for _, name := range []string{"world", "world_nether", "world_the_end"} {
+		for _, name := range freshWorldDirs(targetDir) {
 			_ = os.RemoveAll(filepath.Join(targetDir, name))
 		}
 	}
-	if err := rewriteDevProperties(targetDir, req.Port); err != nil {
+	if err := rewriteDevProperties(targetDir, req.Port, req.FreshWorld); err != nil {
 		_ = os.RemoveAll(targetDir)
 		res.Error = err.Error()
 		return res
@@ -145,7 +146,33 @@ func cloneServerDir(source, target string) (string, int64, error) {
 	return "tar", counter.n, nil
 }
 
-func rewriteDevProperties(dir string, port int) error {
+func freshWorldDirs(dir string) []string {
+	level := "world"
+	data, err := os.ReadFile(filepath.Join(dir, "server.properties"))
+	if err == nil {
+		for _, entry := range serverprops.Parse(string(data)) {
+			if entry.Key != "level-name" {
+				continue
+			}
+			candidate := strings.TrimSpace(entry.Value)
+			if candidate != "" && candidate != "." && candidate != ".." && !strings.ContainsAny(candidate, `/\`) {
+				level = candidate
+			}
+		}
+	}
+	names := []string{"world", "world_nether", "world_the_end", level, level + "_nether", level + "_the_end"}
+	seen := make(map[string]bool, len(names))
+	out := make([]string, 0, len(names))
+	for _, name := range names {
+		if !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func rewriteDevProperties(dir string, port int, freshWorld bool) error {
 	path := filepath.Join(dir, "server.properties")
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -157,6 +184,11 @@ func rewriteDevProperties(dir string, port int) error {
 		"server-port":       fmt.Sprintf("%d", port),
 		"white-list":        "true",
 		"enforce-whitelist": "true",
+	}
+	if freshWorld {
+		values["level-type"] = "flat"
+		values["generator-settings"] = "{}"
+		values["generate-structures"] = "false"
 	}
 	lines := make([]string, 0)
 	seen := map[string]bool{}
